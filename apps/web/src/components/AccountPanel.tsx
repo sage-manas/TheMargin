@@ -7,7 +7,7 @@ type Mode = "signin" | "register";
 
 const api = new ApiClient();
 
-function message(err: unknown): string {
+export function message(err: unknown): string {
   if (err instanceof NetworkError) return "The accounts server can't be reached right now. You can still play; progress is saved in this browser.";
   if (err instanceof ApiError) {
     if (err.code === "VALIDATION_FAILED") {
@@ -124,6 +124,11 @@ export function AccountPanel() {
             aria-describedby={mode === "register" ? "password-hint" : undefined}
           />
           {mode === "register" && <small id="password-hint">At least 10 characters.</small>}
+          {mode === "signin" && (
+            <small>
+              <a href="/account/forgot">Forgot your password?</a>
+            </small>
+          )}
         </div>
         <button className="button" type="submit" disabled={busy}>
           {mode === "signin" ? "Sign in" : "Create account"}

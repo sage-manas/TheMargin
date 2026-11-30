@@ -13,6 +13,7 @@ export const ERROR_CODES = [
   "SAVE_CONFLICT",
   "UNSUPPORTED_SAVE_VERSION",
   "RATE_LIMITED",
+  "RESET_LINK_INVALID",
   "INTERNAL",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -32,6 +33,13 @@ export const RegisterRequestSchema = z.object({
   displayName: DisplayNameSchema,
 });
 export const LoginRequestSchema = z.object({ email, password: z.string().min(1).max(200) });
+
+/** Password reset (API_CONTRACT.md): the link carries a one-time token. */
+export const PasswordForgotRequestSchema = z.object({ email });
+export const PasswordResetRequestSchema = z.object({
+  token: z.string().regex(/^[\w-]{43}$/),
+  password: RegisterRequestSchema.shape.password,
+});
 
 export const UserSchema = z.object({ id: z.string().uuid(), email: z.string(), displayName: z.string(), avatar: z.string().nullable() });
 export type User = z.infer<typeof UserSchema>;

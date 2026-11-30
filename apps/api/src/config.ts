@@ -9,7 +9,7 @@ export type Config = {
   cookieSecure: boolean;
   /** Hops of reverse proxy to trust for the client IP (rate limits). */
   trustProxy: number;
-  rateLimits: { default: number; register: number; login: number; reports: number; windowMs: number };
+  rateLimits: { default: number; register: number; login: number; reports: number; reset: number; windowMs: number };
   /** Argon2id cost (OWASP minimum by default: 19 MiB, 2 passes). */
   argon2: { memoryCost: number; timeCost: number };
   /**
@@ -22,14 +22,26 @@ export type Config = {
   loginFailures: { limit: number; windowMs: number };
   /** Sessions kept per user; signing in again drops the oldest. */
   sessionsPerUser: number;
+  /** NODE_ENV=production: never write reset links to the logs. */
+  production: boolean;
+  mail: {
+    /** Resend (https://resend.com). Unset: emails go to outboxDir, or the console outside production. */
+    resendApiKey: string | null;
+    /** A sender on a domain verified in Resend, e.g. "The Margin <hello@example.com>". */
+    from: string;
+    /** Where links in emails point: the site's origin. */
+    siteUrl: string;
+    outboxDir: string | null;
+  };
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+  const webOrigins = (env.WEB_ORIGINS ?? "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean);
   return {
     port: Number(env.PORT ?? 4000),
     databaseUrl: env.DATABASE_URL,
-    webOrigins: (env.WEB_ORIGINS ?? "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean),
+    webOrigins,
     cookieSecure: env.COOKIE_SECURE !== "false",
     trustProxy: Number(env.TRUST_PROXY ?? 0),
     // Per IP per minute. Overridable for test environments that share one IP.
@@ -39,12 +51,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       login: Number(env.RATE_LIMIT_LOGIN ?? 10),
       // Error reports: a broken page can send a burst; past this they are dropped.
       reports: Number(env.RATE_LIMIT_REPORTS ?? 30),
+      // Password reset requests and uses.
+      reset: Number(env.RATE_LIMIT_RESET ?? 5),
       windowMs: 60_000,
     },
     argon2: { memoryCost: 19_456, timeCost: 2 },
     proxySecret: proxySecret(env.PROXY_SECRET),
     loginFailures: { limit: Number(env.LOGIN_FAILURE_LIMIT ?? 20), windowMs: 15 * 60_000 },
     sessionsPerUser: 10,
+    production: env.NODE_ENV === "production",
+    mail: {
+      resendApiKey: env.RESEND_API_KEY || null,
+      from: env.MAIL_FROM ?? "The Margin <onboarding@resend.dev>",
+      siteUrl: (env.SITE_URL ?? webOrigins[0] ?? "http://localhost:3000").replace(/\/$/, ""),
+      outboxDir: env.MAIL_OUTBOX_DIR || null,
+    },
   };
 }
 

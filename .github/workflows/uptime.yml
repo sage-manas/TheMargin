@@ -1,6 +1,7 @@
 # Uptime (TDD §6b): the post-deploy smoke checks, every 30 minutes, against
-# staging. A failed scheduled run emails whoever last changed this schedule
-# (GitHub's default for scheduled workflows). Off until STAGING_URL is set.
+# staging and production. A failed scheduled run emails whoever last changed
+# this schedule (GitHub's default for scheduled workflows). Each job is off
+# until its URL variable is set.
 name: Uptime
 
 on:
@@ -24,6 +25,22 @@ jobs:
         with:
           node-version: 22
       # The API's machine stops when idle; the first request wakes it.
-      - run: node infrastructure/scripts/smoke.mjs "$STAGING_URL" || (sleep 20 && node infrastructure/scripts/smoke.mjs "$STAGING_URL")
+      - run: node infrastructure/scripts/smoke.mjs "$URL" --noindex || (sleep 20 && node infrastructure/scripts/smoke.mjs "$URL" --noindex)
         env:
-          STAGING_URL: ${{ vars.STAGING_URL }}
+          URL: ${{ vars.STAGING_URL }}
+
+  production:
+    if: vars.PRODUCTION_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: infrastructure/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Production keeps a machine running, so one retry is for a blip only.
+      - run: node infrastructure/scripts/smoke.mjs "$URL" --indexed || (sleep 20 && node infrastructure/scripts/smoke.mjs "$URL" --indexed)
+        env:
+          URL: ${{ vars.PRODUCTION_URL }}

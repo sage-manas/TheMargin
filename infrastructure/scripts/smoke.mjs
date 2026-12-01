@@ -1,10 +1,16 @@
 // Post-deploy smoke test: the site, its bundled game build and the API
-// behind its /v1 proxy all answer. Usage: node smoke.mjs https://site.example
-const base = (process.argv[2] ?? "").replace(/\/$/, "");
+// behind its /v1 proxy all answer. Usage:
+//   node smoke.mjs https://site.example [--indexed | --noindex]
+// --indexed checks that search engines may index the site (production);
+// --noindex that they are told not to (staging). Neither: not checked.
+const args = process.argv.slice(2);
+const base = (args.find((a) => !a.startsWith("--")) ?? "").replace(/\/$/, "");
+const indexing = args.includes("--indexed") ? "indexed" : args.includes("--noindex") ? "noindex" : null;
 if (!/^https?:\/\//.test(base)) {
-  console.error("Usage: node infrastructure/scripts/smoke.mjs <site URL>");
+  console.error("Usage: node infrastructure/scripts/smoke.mjs <site URL> [--indexed | --noindex]");
   process.exit(2);
 }
+const noindex = (r) => /noindex/i.test(r.headers.get("x-robots-tag") ?? "");
 
 const checks = [
   ["landing page", "/", async (r) => (await r.text()).includes("Escape the drawing")],
@@ -14,6 +20,11 @@ const checks = [
   ["API health", "/v1/health", async (r) => (await r.json()).db === "ok"],
   ["API session", "/v1/auth/session", async (r) => typeof (await r.json()).csrfToken === "string"],
 ];
+if (indexing === "indexed") {
+  checks.push(["indexable", "/", async (r) => !noindex(r)]);
+  checks.push(["robots.txt allows the site", "/robots.txt", async (r) => !/^Disallow: \/$/m.test(await r.text())]);
+}
+if (indexing === "noindex") checks.push(["not indexed", "/", async (r) => noindex(r)]);
 
 let failed = 0;
 for (const [name, path, ok] of checks) {

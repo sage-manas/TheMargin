@@ -1,0 +1,47 @@
+# Production API on Fly.io (docs/DEPLOY.md, ADR-0015). Same image as staging;
+# deployed only by "Deploy production", from a commit staging has passed.
+#   flyctl deploy . --config apps/api/fly.production.toml --dockerfile apps/api/Dockerfile
+# Secrets (`fly secrets set -a the-margin-api`): DATABASE_URL, PROXY_SECRET,
+# RESEND_API_KEY, MAIL_FROM. Never in this file.
+app = "the-margin-api"
+primary_region = "sin"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "4000"
+  COOKIE_SECURE = "true"
+  # Site's /v1 proxy on Vercel, then Fly's edge (see fly.toml).
+  TRUST_PROXY = "2"
+  REQUIRE_PROXY_SECRET = "true"
+  # The production site's origin: change it with the domain (DEPLOY.md).
+  WEB_ORIGINS = "https://the-margin.vercel.app"
+
+[deploy]
+  release_command = "./release.sh"
+  # One machine at a time, health-checked before the next: no gap in service.
+  strategy = "rolling"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  # Unlike staging, one machine always runs: no cold start for players.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/v1/health"
+    timeout = "5s"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

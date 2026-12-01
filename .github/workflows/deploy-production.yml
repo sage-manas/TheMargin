@@ -1,0 +1,73 @@
+# Production (ADR-0015, docs/RELEASE.md): by hand only, and only a commit on
+# main that staging has already deployed and smoke-tested (its "deploy/staging"
+# commit status). Off until PRODUCTION_URL is set (DEPLOY.md).
+#   gh workflow run "Deploy production"                 # newest staged commit
+#   gh workflow run "Deploy production" -f sha=<commit> # a specific one
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to release (empty = the newest commit on main that passed staging)
+        type: string
+        required: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  pick:
+    if: vars.PRODUCTION_URL != ''
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WANT: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          staged() {
+            [ "$(gh api "repos/$REPO/commits/$1/status" \
+              --jq '[.statuses[] | select(.context == "deploy/staging" and .state == "success")] | length')" -gt 0 ]
+          }
+          sha=""
+          if [ -n "$WANT" ]; then
+            sha=$(git rev-parse --verify --quiet "${WANT}^{commit}") || { echo "::error::No such commit: $WANT"; exit 1; }
+            git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
+            staged "$sha" || { echo "::error::$sha has not passed staging (no deploy/staging status)"; exit 1; }
+          else
+            for c in $(git rev-list --first-parent -n 50 origin/main); do
+              if staged "$c"; then sha=$c; break; fi
+            done
+            [ -n "$sha" ] || { echo "::error::None of the last 50 commits on main has passed staging"; exit 1; }
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Releasing $(git log -1 --format='%h %s' "$sha")"
+            echo
+            echo "Commits on main after it, not in this release: $(git rev-list --count "$sha"..origin/main)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: pick
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+    with:
+      environment: production
+      sha: ${{ needs.pick.outputs.sha }}
+      fly-config: apps/api/fly.production.toml
+      site-url: ${{ vars.PRODUCTION_URL }}
+      indexed: true

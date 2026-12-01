@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-01: password reset added (Resend). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-02: production environment pipeline and release checklist (ADR-0015, RELEASE.md). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -12,7 +12,7 @@ _Last updated: 2026-12-01: password reset added (Resend). Phase 8 so far: securi
 
 **Chapter 1 is being reworked before the project moves further (2026-11-12).** Playtest feedback: the theme and concept are strong, but the pixel art made props and scenes hard to understand, and play was repetitive (every page was "slide a room, carry HEAVY/OPEN/UP to a slot, reach a door"). Decisions and status: hand-inked vector art (ADR-0013); two new reader-hand mechanics, scene captions and close-ups (GDD §4.7, §4.8); pages 1.3–1.7 rebuilt around them, each with its own verb and goal, keeping 1.1, 1.2 and 1.8 (GDD §6). All three parts were merged (PRs #15, #16), and **the playtest on the reworked chapter met the Phase 4 bar** (reported 2026-11-14). Phase 4 is done, and Phase 7 starts with Chapter 2, "The Border" (GDD §4.9, §4.10, §6b).
 
-**Phase 8 (production readiness) has started with staging**, so the playtest can run from a URL with accounts on. The pipeline and runbook are in the repo (DEPLOY.md, ADR-0012). It hasn't deployed yet: it needs the one-time account setup (Neon, Fly.io, Vercel and GitHub secrets).
+**Phase 8 (production readiness) has its staging and production pipelines** (DEPLOY.md, ADR-0012, ADR-0015) and a release checklist (RELEASE.md). Neither environment has deployed yet: both need their one-time account setup (Neon, Fly.io, Vercel and GitHub secrets). The Phase 8 exit bar is the release checklist completed on staging.
 
 | Status level | Prototype pages 1.1–1.2 | Phase 3: crates, panel words, plates, platforms, eraser, ink, music | Phase 4: pages 1.3–1.5 | Phase 4: pages 1.6–1.8 |
 |---|---|---|---|---|
@@ -178,6 +178,14 @@ _Last updated: 2026-12-01: password reset added (Resend). Phase 8 so far: securi
   - **No account enumeration:** asking always answers 202, and the email is sent after answering. At most 3 links per account per hour, and 5 requests per minute per IP.
   - **The token** is stored only hashed, travels in the URL fragment (never in logs or a Referer), and leaves the address bar once read.
   - **Email** through Resend (`RESEND_API_KEY`, `MAIL_FROM`; DEPLOY.md step 4 covers the domain). Tests and the browser e2e write emails to a folder instead.
+
+- **Phase 8 (2026-12-02): production environment (ADR-0015, DEPLOY.md, RELEASE.md).**
+  - **One deploy workflow** (`deploy.yml`) for both environments: API, then site with the game, then smoke test. A passing smoke test marks the commit `deploy/staging` or `deploy/production` on GitHub. Error reports now carry the deployed commit (prebuilt Vercel deploys had reported `dev`).
+  - **Deploy production** runs by hand from `main`, and only deploys a commit that is on `main` and passed staging (by default the newest one).
+  - **Production API** (`fly.production.toml`): one machine always on, rolling deploys. Both APIs now refuse to start without `PROXY_SECRET` (`REQUIRE_PROXY_SECRET`), so a forgotten secret fails the deploy.
+  - **Search engines:** only production is indexed (`SITE_INDEXING=on`); everything else sends `X-Robots-Tag: noindex`. `robots.txt` keeps `/account/` and `/v1/` out. The smoke test checks which one it is.
+  - **Uptime** checks production too, once `PRODUCTION_URL` is set.
+  - **Release checklist** (RELEASE.md), including two first-release items still open: a privacy page and a Neon restore drill.
   - **Caught by the tests:** asking again first deleted the older links, which the hourly limit counted, so the limit never applied. Older links are now expired instead.
 
 ## Test status
@@ -216,7 +224,7 @@ _Last updated: 2026-12-01: password reset added (Resend). Phase 8 so far: securi
 21. On a shared browser, signing in to a second account can upload the first account's local save to it when the second account has no cloud save (the local save isn't tagged with an owner). Signing out doesn't clear the local save.
 22. In WebKit at ×1 page scale, a Playwright drag lands one 8 px grid step short (fine at ×2, which the e2e uses). Check whether real Safari at ×1 does the same.
 23. Settings conflicts are last-writer-wins, and cloud settings are pulled only into a browser with no settings of its own.
-24. Staging isn't live until the one-time setup in DEPLOY.md is done. The API image has only been built on CI (Docker wasn't running on the development machine).
+24. Staging and production aren't live until their one-time setup in DEPLOY.md is done. The production workflow has never run, and the reusable deploy workflow hasn't run against staging yet. The API image has only been built on CI (Docker wasn't running on the development machine).
 25. The API trusts two proxy hops for client IPs, so a direct caller of the Fly hostname can forge `X-Forwarded-For` and dodge rate limits (DEPLOY.md, known gaps). For the Phase 8 security review.
 
 ## Architectural decisions
@@ -228,6 +236,6 @@ See [ADRs](architecture/decisions/README.md): 0001 engine/renderer/threads, 0002
 1. ~~Playtest the reworked Chapter 1~~ Done 2026-11-14: the Phase 4 bar was met. Run Chapter 2's playtest the same way (3–5 new players, the same bar).
 2. **Playtest Chapter 2** with 3–5 new players, against the same bar (≥ 70 % unaided completion, median 20–35 min for the chapter). Watch: whether the ⇄ badge and the border grip are found unaided, whether 2.4's "move the room you're in" answer lands, and whether 2.5's "no room for the card" refusal reads.
 3. **Do the one-time staging setup** (DEPLOY.md: Neon, Fly.io, Vercel, GitHub secrets; the pipeline is already on `main`) and run the first deploy, so Chapter 2's playtest can run from a URL with accounts on.
-4. Phase 8 continues: the security review (R10, including restricting the API to the site's proxy), monitoring and error reporting, a production environment, and a password reset once there's an email provider.
+4. **Complete the release checklist on staging** (RELEASE.md), which is the Phase 8 exit bar. Before the first production release: a privacy page, the production setup, and a Neon restore drill.
 5. Decide how multi-word captions are reached (known issue 11) before a page needs one.
 6. Listen to "Margins" in a browser and tune by ear (levels, duck depth), including the duck during the 1.8 erasure.

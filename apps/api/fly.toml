@@ -11,6 +11,8 @@ primary_region = "sin"
   # Browsers reach the API through the site's /v1 proxy on Vercel, then Fly's
   # edge: two hops to trust for the client IP (rate limits).
   TRUST_PROXY = "2"
+  # Refuse to start without PROXY_SECRET (a Fly secret, DEPLOY.md step 2).
+  REQUIRE_PROXY_SECRET = "true"
   WEB_ORIGINS = "https://the-margin-staging.vercel.app"
 
 [deploy]

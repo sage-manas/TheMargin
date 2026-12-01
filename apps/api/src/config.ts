@@ -56,7 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       windowMs: 60_000,
     },
     argon2: { memoryCost: 19_456, timeCost: 2 },
-    proxySecret: proxySecret(env.PROXY_SECRET),
+    proxySecret: proxySecret(env.PROXY_SECRET, env.REQUIRE_PROXY_SECRET === "true"),
     loginFailures: { limit: Number(env.LOGIN_FAILURE_LIMIT ?? 20), windowMs: 15 * 60_000 },
     sessionsPerUser: 10,
     production: env.NODE_ENV === "production",
@@ -71,7 +71,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
 export const CONFIG = Symbol("CONFIG");
 
-function proxySecret(v: string | undefined): string | null {
+// Deployed APIs set REQUIRE_PROXY_SECRET (fly.toml), so a missing secret stops
+// the deploy at its health check instead of leaving the API open to callers
+// that skip the site (TDD §6).
+function proxySecret(v: string | undefined, required: boolean): string | null {
+  if (!v && required) throw new Error("PROXY_SECRET is required (REQUIRE_PROXY_SECRET=true)");
   if (!v) return null;
   if (v.length < 32) throw new Error("PROXY_SECRET must be at least 32 characters");
   return v;

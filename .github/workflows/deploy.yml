@@ -1,0 +1,110 @@
+# One deploy, called by "Deploy staging" and "Deploy production" (ADR-0012,
+# ADR-0015, docs/DEPLOY.md): the API on Fly.io (migrated and seeded by its
+# release command), then the site on Vercel with the game export bundled at
+# /game, then the smoke test against the site's URL. Secrets come from the
+# GitHub environment named by `environment`.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment holding FLY_API_TOKEN, VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID
+        type: string
+        required: true
+      sha:
+        description: Commit to deploy
+        type: string
+        required: true
+      fly-config:
+        description: Fly app config, from the repository root
+        type: string
+        required: true
+      site-url:
+        description: The site's public URL, for the smoke test
+        type: string
+        required: true
+      indexed:
+        description: Whether search engines may index the site (SITE_INDEXING=on on its Vercel project)
+        type: boolean
+        default: false
+
+# statuses: the smoke job marks the commit "deploy/<environment>", which is
+# how "Deploy production" knows a commit passed staging.
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy . --config "${{ inputs.fly-config }}" --dockerfile apps/api/Dockerfile --remote-only --wait-timeout 300
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+  web:
+    needs: api
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+      - name: Install pinned Godot + web export templates
+        run: |
+          V=$(cat .godot-version)
+          curl -sSLo godot.zip "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${V}_linux.x86_64" /usr/local/bin/godot
+          curl -sSLo templates.tpz "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_export_templates.tpz"
+          DEST="$HOME/.local/share/godot/export_templates/${V/-/.}"
+          mkdir -p "$DEST"
+          unzip -q -j templates.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d "$DEST"
+          rm templates.tpz godot.zip
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Export the game into the site
+        run: |
+          GODOT=godot node infrastructure/scripts/godot.mjs export
+          mkdir -p apps/web/public/game
+          cp -R apps/game/build/web/. apps/web/public/game/
+          rm -f apps/web/public/game/*.import apps/web/public/game/index.html
+      - run: npm install -g vercel@65.12.1
+      - name: Build and deploy to Vercel
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          # Tags error reports with the commit (TDD §6b). Prebuilt deploys
+          # don't get Vercel's git variables, so it is set here.
+          NEXT_PUBLIC_RELEASE: ${{ inputs.sha }}
+        run: |
+          export NEXT_PUBLIC_RELEASE="${NEXT_PUBLIC_RELEASE:0:7}"
+          vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+          vercel build --prod --token "$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"
+
+  smoke:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          sparse-checkout: infrastructure/scripts
+      - run: node infrastructure/scripts/smoke.mjs "${{ inputs.site-url }}" ${{ inputs.indexed && '--indexed' || '--noindex' }}
+      - name: Mark the commit as deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api "repos/${{ github.repository }}/statuses/${{ inputs.sha }}"
+          -f state=success -f context="deploy/${{ inputs.environment }}"
+          -f description="Smoke test passed" -f target_url="${{ inputs.site-url }}"

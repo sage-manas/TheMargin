@@ -35,6 +35,11 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// Search engines index production only (SITE_INDEXING=on on its Vercel
+// project). Everywhere else, staging included, every response says noindex,
+// so a forgotten setting hides production rather than listing staging.
+const indexed = process.env.SITE_INDEXING === "on";
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -57,6 +62,7 @@ const config: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          ...(indexed ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
         ],
       },
     ];

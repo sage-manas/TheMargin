@@ -12,7 +12,7 @@
 | **5 Web platform** (automated bar met: landing, launcher, auth UI, chapters, settings) | Landing, launcher, auth UI, chapters, settings | The game launches reliably from `/play` in 3 browsers; Lighthouse ≥ 90 performance and accessibility on the landing page |
 | **6 Backend** (automated bar met: API integration, offline→online sync and conflict tests) | Auth, saves, progression, achievements, settings | API integration tests green; offline→online sync and conflict tests green |
 | **7 Expansion** (started 2026-11-14: Chapter 2 "The Border") | Chapters 2+, art and audio pass | Per-chapter playtest bars |
-| **8 Production** (started: staging pipeline) | Perf, security, monitoring, deploy automation | Release checklist complete in staging |
+| **8 Production** (started: staging and production pipelines) | Perf, security, monitoring, deploy automation | Release checklist ([RELEASE.md](RELEASE.md)) complete in staging |
 | 9 Release | Production deploy | The deployed game works end to end (E2E suite against production) |
 
 **Ordering note (ADR-0008):** the brief lists Phase 1 before Phase 2, but its first assignment says the first implementation milestone is a browser-playable slice, not a scaffolded website. Phase 1 therefore covers only what the prototype needs: the monorepo root, the Godot project, `packages/contracts`, export scripts and CI. The Next.js and NestJS scaffolds move to the start of Phases 5 and 6, where they get built for real instead of sitting idle as empty shells.
@@ -63,13 +63,14 @@
 
 ### Now (Phase 8, alongside the playtest)
 34. Security review (R10) ✅ (2026-11-17, TDD §6): the API answers only through the site's proxy (shared `PROXY_SECRET`, real client IP for rate limits), a per-account sign-in limit, 10 sessions per user, a CSP on the site (the game no longer uses `eval`), zod 3 → 4.6.7 for a high advisory.
-35. Monitoring ✅ (2026-11-24, TDD §6b, ADR-0014): browser error reports from the site, engine and game grouped in Postgres (`pnpm api:errors`), JSON request logs with request ids, a scheduled uptime check on staging.
+35. Monitoring ✅ (2026-11-24, TDD §6b, ADR-0014): browser error reports from the site, engine and game grouped in Postgres (`pnpm api:errors`), JSON request logs with request ids, a scheduled uptime check on staging (and production).
 36. Password reset ✅ (2026-12-01, TDD §6, API_CONTRACT.md): a one-time emailed link (Resend), valid for an hour; using it signs out everywhere and signs in. Live in staging once the Resend domain and key are set (DEPLOY.md step 4).
-37. Next: the production environment.
+37. Production environment ✅ pipeline (2026-12-02, ADR-0015, DEPLOY.md): its own Neon, Fly and Vercel projects; deployed by hand, and only commits that passed staging; one API machine always on; indexed by search engines, unlike staging; the release checklist (RELEASE.md). Live once the production accounts are set up.
+38. Next: work through RELEASE.md on staging (the Phase 8 exit bar), which needs staging live. Then the open "first release" items: a privacy page and a Neon restore drill.
 
 ### Later
 26. Pages 1.3–1.8 and the chapter finale ✅. 1.3–1.5 (`ch01_p03`–`ch01_p05`; 1.2 now turns to 1.3) and 1.6–1.8 (`ch01_p06`–`ch01_p08`: fallen bubbles, `erase_panel`, `panel_entered`; the end card follows 1.8), each with a real-physics solution test. Finishing the chapter records `completedChapters` and sends `CHAPTER_COMPLETED`; the browser e2e plays the finale from a seeded save. **Reworked (2026-11-12)** after playtest feedback: hand-inked art (ADR-0013), scene captions and close-ups (GDD §4.7, §4.8), and pages 1.3–1.7 rebuilt with a different verb and goal each. Next: the Chapter 1 playtest (Phase 4 exit bar).
 27. Next.js app: landing, `/play` launcher with the bridge adapter ✅ (`apps/web`, ADR-0010; plus chapters and settings pages, shared settings via `SETTINGS_UPDATED`, `build.json`, a Lighthouse gate in CI). The auth UI (`/account`, header) ✅.
 28. NestJS app: auth, saves, progression, achievements, settings; Prisma schema and migrations ✅ (`apps/api`, ADR-0011; 28 integration tests on a real Postgres in CI).
 29. E2E: register → play → save → second session restores from cloud ✅ (`specs/cloud.spec.ts`, plus offline→online and conflict; the sync client is `apps/web/src/sync/`).
-30. Infrastructure: staging environment ✅ pipeline (Vercel + Fly.io + Neon, game bundled into the site; ADR-0012, DEPLOY.md), live once accounts are set up. Next: monitoring, production environment.
+30. Infrastructure: staging environment ✅ pipeline (Vercel + Fly.io + Neon, game bundled into the site; ADR-0012, DEPLOY.md), live once accounts are set up. Monitoring ✅ (35), production ✅ (37).

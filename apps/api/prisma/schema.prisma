@@ -26,6 +26,7 @@ model User {
   chapterProgress ChapterProgress[]
   achievements    PlayerAchievement[]
   settings        PlayerSettings?
+  passwordResets  PasswordReset[]
 
   @@map("users")
 }
@@ -159,4 +160,19 @@ model ClientError {
 
   @@index([lastSeen])
   @@map("client_errors")
+}
+
+/// One-time password reset links (API_CONTRACT.md). Only the token's SHA-256
+/// is stored; a link lasts an hour and works once.
+model PasswordReset {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_resets")
 }

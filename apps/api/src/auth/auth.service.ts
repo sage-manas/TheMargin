@@ -25,6 +25,10 @@ export class AuthService implements OnModuleInit {
     this.dummyHash = await this.hash("not-a-real-password-at-all");
   }
 
+  hashPassword(password: string): Promise<string> {
+    return this.hash(password);
+  }
+
   private hash(password: string): Promise<string> {
     // @node-rs/argon2 defaults to Argon2id.
     return hash(password, { ...this.config.argon2, parallelism: 1 });

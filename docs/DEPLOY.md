@@ -49,8 +49,15 @@ These need your accounts. Type secrets into the commands yourself; don't paste t
    vercel env add PROXY_SECRET production   # the value from step 2
    ```
    Create a token at vercel.com/account/tokens. The org and project ids are in `.vercel/project.json` (gitignored).
-4. **GitHub.** Create an environment named `staging` with secrets `FLY_API_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Then set the repository variable `STAGING_URL` (`https://the-margin-staging.vercel.app`). It switches the workflow on: until it exists, deploys are skipped.
-5. If Vercel gives the site a different URL, change `WEB_ORIGINS` in `apps/api/fly.toml` to match. The API refuses writes from any other origin.
+4. **Resend** (password reset email).
+   - Create an account at resend.com. Under **Domains**, add a domain you own and add the DNS records it shows (SPF, DKIM); wait until it says *Verified*. Without a verified domain Resend only delivers to your own address, from `onboarding@resend.dev`: enough to try it, not for players.
+   - Create an API key with *Sending access*, then:
+   ```sh
+   fly secrets set -a the-margin-api-staging RESEND_API_KEY='re_…' MAIL_FROM='The Margin <hello@your-domain>'
+   ```
+   Links in emails point at the first `WEB_ORIGINS` entry; set `SITE_URL` if the site has another address. Until the key is set, reset requests are accepted but no email is sent (the API logs a warning without the link).
+5. **GitHub.** Create an environment named `staging` with secrets `FLY_API_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Then set the repository variable `STAGING_URL` (`https://the-margin-staging.vercel.app`). It switches the workflow on: until it exists, deploys are skipped.
+6. If Vercel gives the site a different URL, change `WEB_ORIGINS` in `apps/api/fly.toml` to match. The API refuses writes from any other origin.
 
 ## Monitoring (TDD §6b, ADR-0014)
 

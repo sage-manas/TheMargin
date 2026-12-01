@@ -7,6 +7,8 @@ const API_PORT = 4000;
 const cloud = process.env.E2E_CLOUD !== "0";
 
 const PROXY_SECRET = "e2e-proxy-secret-".padEnd(48, "x");
+// The API writes emails here instead of sending them (specs/account.spec.ts).
+export const MAIL_OUTBOX = new URL("./mail-outbox/", import.meta.url).pathname;
 
 export default defineConfig({
   testDir: "./specs",
@@ -52,6 +54,7 @@ export default defineConfig({
               WEB_ORIGINS: `http://localhost:${WEB_PORT}`,
               COOKIE_SECURE: "false",
               PROXY_SECRET,
+              MAIL_OUTBOX_DIR: MAIL_OUTBOX,
               // Every test signs up from the same IP.
               RATE_LIMIT_REGISTER: "1000",
               RATE_LIMIT_LOGIN: "1000",

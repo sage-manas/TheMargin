@@ -37,3 +37,4 @@ apps/api/src/generated/
 
 # A game export copied in by deploys (see docs/DEPLOY.md)
 apps/web/public/game/
+mail-outbox/

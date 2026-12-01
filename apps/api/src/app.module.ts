@@ -9,6 +9,8 @@ import { AuthService } from "./auth/auth.service.js";
 import { CsrfGuard, SessionGuard } from "./auth/guards.js";
 import { SessionsService } from "./auth/sessions.service.js";
 import { LoginFailures } from "./auth/login-failures.js";
+import { PasswordService } from "./auth/password.service.js";
+import { MAILER, mailerFor, type Mailer } from "./mail/mailer.js";
 import { ClientThrottlerGuard, ProxyGuard } from "./auth/proxy.guard.js";
 import { SavesController } from "./saves/saves.controller.js";
 import { SavesService } from "./saves/saves.service.js";
@@ -27,7 +29,7 @@ const only = (name: string) => (ctx: ExecutionContext) => Reflect.getMetadata("r
 
 @Module({})
 export class AppModule {
-  static forConfig(config: Config): DynamicModule {
+  static forConfig(config: Config, mailer: Mailer = mailerFor(config)): DynamicModule {
     const { windowMs: ttl, ...limits } = config.rateLimits;
     return {
       module: AppModule,
@@ -37,11 +39,14 @@ export class AppModule {
           { name: "register", ttl, limit: limits.register, skipIf: only("register") },
           { name: "login", ttl, limit: limits.login, skipIf: only("login") },
           { name: "reports", ttl, limit: limits.reports, skipIf: only("reports") },
+          { name: "reset", ttl, limit: limits.reset, skipIf: only("reset") },
         ]),
       ],
       controllers: [HealthController, AuthController, MeController, SavesController, ProgressionController, AchievementsController, SettingsController, ClientErrorsController],
       providers: [
         { provide: CONFIG, useValue: config },
+        { provide: MAILER, useValue: mailer },
+        PasswordService,
         PrismaService,
         SessionsService,
         LoginFailures,

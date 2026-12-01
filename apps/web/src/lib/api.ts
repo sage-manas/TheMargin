@@ -46,6 +46,14 @@ export class ApiClient {
   login(email: string, password: string): Promise<SessionResponse> {
     return this.call("POST", "/auth/login", { email, password });
   }
+  /** Emails a reset link if the account exists; the answer never says. */
+  forgotPassword(email: string): Promise<void> {
+    return this.call("POST", "/auth/password/forgot", { email });
+  }
+  /** Sets the new password and signs in (every other session is signed out). */
+  resetPassword(token: string, password: string): Promise<SessionResponse> {
+    return this.call("POST", "/auth/password/reset", { token, password });
+  }
   logout(): Promise<void> {
     return this.call("POST", "/auth/logout");
   }

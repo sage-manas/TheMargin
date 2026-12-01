@@ -7,10 +7,12 @@ import { MAX_SAVE_BYTES } from "@the-margin/contracts";
 import { AppModule } from "./app.module.js";
 import { requestId, requestLog } from "./common/request-log.js";
 import type { Config } from "./config.js";
+import type { Mailer } from "./mail/mailer.js";
 
 /** Builds the API (shared by main.ts and the integration tests). */
-export async function createApp(config: Config, opts: { logger?: false } = {}): Promise<NestExpressApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forConfig(config), { bodyParser: false, ...opts });
+export async function createApp(config: Config, opts: { logger?: false; mailer?: Mailer } = {}): Promise<NestExpressApplication> {
+  const { mailer, ...nest } = opts;
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forConfig(config, mailer), { bodyParser: false, ...nest });
   app.set("trust proxy", config.trustProxy);
   app.setGlobalPrefix("v1");
   app.use(requestId);

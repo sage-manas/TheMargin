@@ -10,7 +10,7 @@ Base path `/v1`. JSON only. Implemented in `apps/api` (Phase 6); request and res
 { "error": { "code": "SAVE_CONFLICT", "message": "Human readable", "details": {} } }
 ```
 
-Codes: `VALIDATION_FAILED` (400, or 413 for a body over the limit; `details.issues` lists `{path, message}`), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `EMAIL_TAKEN` (409), `SAVE_CONFLICT` (409), `UNSUPPORTED_SAVE_VERSION` (422), `RATE_LIMITED` (429), `INTERNAL` (500). Internal details are never leaked. Deployed, the API is reached only through the site's `/v1` proxy; any other caller gets 403 `FORBIDDEN` (TDD §6).
+Codes: `VALIDATION_FAILED` (400, or 413 for a body over the limit; `details.issues` lists `{path, message}`), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `EMAIL_TAKEN` (409), `SAVE_CONFLICT` (409), `UNSUPPORTED_SAVE_VERSION` (422), `RATE_LIMITED` (429), `RESET_LINK_INVALID` (400), `INTERNAL` (500). Internal details are never leaked. Deployed, the API is reached only through the site's `/v1` proxy; any other caller gets 403 `FORBIDDEN` (TDD §6).
 
 ## Endpoints
 
@@ -19,6 +19,8 @@ Codes: `VALIDATION_FAILED` (400, or 413 for a body over the limit; `details.issu
 | GET | `/health` | none | Liveness + DB ping |
 | POST | `/auth/register` | none | `{email, password, displayName}` → 201, sets session. Rate limited 5/min/IP. |
 | POST | `/auth/login` | none | `{email, password}` → 200, sets session. Rate limited 10/min/IP, and 20 failures per account per 15 min (then 429 for that account, even with the right password); constant-time failures. Signing in keeps the user's newest 10 sessions. |
+| POST | `/auth/password/forgot` | none | `{email}` → 202 whether or not the account exists (nothing in the answer or its timing tells). If it does, emails a link to `<site>/account/reset#token=…` that works once, for an hour; asking again expires the previous link. At most 3 links per account per hour (more requests are quietly ignored); 5/min/IP |
+| POST | `/auth/password/reset` | none | `{token, password}` → 200 `{user, csrfToken}`: sets the password, signs out every session of the account, signs in here (sets the session cookie). 400 `RESET_LINK_INVALID` for an unknown, used or expired link. 5/min/IP (with `/forgot`) |
 | POST | `/auth/logout` | session | Revokes the session, clears cookies |
 | GET | `/auth/session` | optional | `{user | null, csrfToken}` |
 | GET | `/me` | session | Account + profile |

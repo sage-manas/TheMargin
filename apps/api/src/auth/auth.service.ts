@@ -50,6 +50,24 @@ export class AuthService implements OnModuleInit {
     }
   }
 
+  /**
+   * Deletes the account and, by cascade, everything stored with it (sessions,
+   * saves, progress, achievements, settings, reset links). The password is
+   * asked again, so a session left open on a shared computer isn't enough. A
+   * wrong password counts as a failed sign-in for the account.
+   */
+  async deleteAccount(userId: string, password: string): Promise<void> {
+    const u = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    this.failures.check(u.email);
+    const ok = await verify(u.passwordHash, password).catch(() => false);
+    if (!ok) {
+      this.failures.failed(u.email);
+      throw new ApiError("FORBIDDEN", "That password isn't right.");
+    }
+    await this.db.user.delete({ where: { id: userId } });
+    this.failures.succeeded(u.email);
+  }
+
   async login(input: z.infer<typeof LoginRequestSchema>, userAgent?: string): Promise<{ user: SessionUser; token: string }> {
     this.failures.check(input.email);
     const u = await this.db.user.findUnique({ where: { email: input.email }, include: { profile: true } });

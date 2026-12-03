@@ -4,6 +4,8 @@
 import type { CloudSave, ErrorCode, Progression, Save, SessionResponse, Settings, User } from "@the-margin/contracts";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "/v1").replace(/\/$/, "");
+/** A plain link downloads it: the session cookie goes with it (same origin). */
+export const EXPORT_URL = `${API_URL}/me/export`;
 
 /** The API answered with its error envelope. */
 export class ApiError extends Error {
@@ -56,6 +58,10 @@ export class ApiClient {
   }
   logout(): Promise<void> {
     return this.call("POST", "/auth/logout");
+  }
+  /** Deletes the account and everything stored with it; signs out. */
+  deleteAccount(password: string): Promise<void> {
+    return this.call("POST", "/me/delete", { password });
   }
   updateProfile(patch: { displayName?: string }): Promise<User> {
     return this.call("PATCH", "/me/profile", patch);

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@the-margin/contracts";
-import { ApiClient, ApiError, NetworkError } from "@/lib/api.ts";
+import { ApiClient, ApiError, EXPORT_URL, NetworkError } from "@/lib/api.ts";
 
 type Mode = "signin" | "register";
 
@@ -26,6 +26,7 @@ export function AccountPanel() {
   const [mode, setMode] = useState<Mode>("signin");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     api.session().then(
@@ -60,6 +61,25 @@ export function AccountPanel() {
     try {
       await api.logout();
       setUser(null);
+      setMode("signin");
+      window.dispatchEvent(new Event("themargin:account"));
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteAccount(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const password = String(new FormData(e.currentTarget).get("password") ?? "");
+    setBusy(true);
+    setError("");
+    try {
+      await api.deleteAccount(password);
+      setUser(null);
+      setMode("signin");
+      setNotice("Your account is deleted, with everything stored with it. Progress saved in this browser is still here.");
       window.dispatchEvent(new Event("themargin:account"));
     } catch (err) {
       setError(message(err));
@@ -88,12 +108,44 @@ export function AccountPanel() {
         <p className="status-line" role="alert">
           {error}
         </p>
+        <section className="your-data" aria-labelledby="your-data">
+          <h2 id="your-data">Your data</h2>
+          <p>
+            What&rsquo;s stored with your account, and why, is on the <a href="/privacy">privacy page</a>.
+          </p>
+          <p>
+            <a className="button secondary" href={EXPORT_URL} download="the-margin-data.json">
+              Download your data
+            </a>
+          </p>
+          <details>
+            <summary>Delete your account</summary>
+            <form onSubmit={deleteAccount} aria-label="Delete your account">
+              <p>
+                This deletes your account, your online saves, progress, achievements and settings, and signs you out everywhere. It can&rsquo;t be undone.
+                Progress saved in this browser stays.
+              </p>
+              <div className="text-field">
+                <label htmlFor="delete-password">Your password</label>
+                <input id="delete-password" name="password" type="password" required autoComplete="current-password" />
+              </div>
+              <button className="button" type="submit" disabled={busy}>
+                Delete my account
+              </button>
+            </form>
+          </details>
+        </section>
       </div>
     );
   }
 
   return (
     <div className="panel settings" data-account="signed-out">
+      {notice && (
+        <p className="status-line" role="status">
+          {notice}
+        </p>
+      )}
       <div className="tabs" role="tablist" aria-label="Account">
         {(["signin", "register"] as const).map((m) => (
           <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => (setMode(m), setError(""))}>
@@ -137,7 +189,10 @@ export function AccountPanel() {
       <p className="status-line" role="alert">
         {error}
       </p>
-      <p className="note">You don&rsquo;t need an account to play. One keeps your progress safe and lets you continue on another browser.</p>
+      <p className="note">
+        You don&rsquo;t need an account to play. One keeps your progress safe and lets you continue on another browser. See what an account stores on
+        the <a href="/privacy">privacy page</a>.
+      </p>
     </div>
   );
 }

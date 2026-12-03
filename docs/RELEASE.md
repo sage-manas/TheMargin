@@ -8,7 +8,7 @@ Copy the list into the release's notes (a GitHub release or an issue) and tick i
 
 - [ ] **Production setup done** (DEPLOY.md, "One-time setup: production"), with secrets different from staging's.
 - [ ] **Restore drill:** in the production Neon project, restore to a point a few minutes back (or branch from it), and check the API still starts against it. Note how long it took.
-- [ ] **Privacy notice:** the site stores emails, password hashes, saves and error reports, and sends email through Resend. Publish a privacy page that says so and link it from the footer and the account page before players sign up.
+- [ ] **Privacy page** (`/privacy`): read it as the operator. It names the services and what each holds; change anything that isn't true for your setup, and update its date. Set `NEXT_PUBLIC_CONTACT_EMAIL` on the production Vercel project so the page gives an address for requests (without it the line is left out).
 - [ ] **Search engines:** `SITE_INDEXING=on` is set on the production Vercel project only. The smoke test checks both environments.
 - [ ] **Uptime emails reach you:** run the **Uptime** workflow by hand once, with `PRODUCTION_URL` set to a wrong URL, and check that the failure email arrives. Then set it back.
 
@@ -26,6 +26,7 @@ Copy the list into the release's notes (a GitHub release or an issue) and tick i
 - [ ] **New game:** play Chapter 1 through, then Chapter 2 using its [walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md), in Chrome. Play 1.1, 2.1 and one later page in Firefox and Safari.
 - [ ] **Accounts:** register, then sign out and sign in. Play a page, then open staging in another browser, sign in, and continue from the same place.
 - [ ] **Password reset:** ask for a link, and check that the email arrives and the link works once.
+- [ ] **Your data:** download it from the account page, then delete the test account and check that it can't sign in.
 - [ ] **Errors:** `pnpm api:errors --release <short> --days 1` against staging lists nothing new from your play.
 - [ ] **Speed:** `pnpm web:lighthouse <staging URL>/`. Performance and accessibility must score at least 90.
 

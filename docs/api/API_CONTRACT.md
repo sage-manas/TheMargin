@@ -25,6 +25,8 @@ Codes: `VALIDATION_FAILED` (400, or 413 for a body over the limit; `details.issu
 | GET | `/auth/session` | optional | `{user | null, csrfToken}` |
 | GET | `/me` | session | Account + profile |
 | PATCH | `/me/profile` | session | `{displayName?, avatar?}` |
+| GET | `/me/export` | session | Everything stored with the account, as a download (`the-margin-data.json`, `AccountExportSchema`): account, sessions (when, user agent), saves, settings, chapters, achievements, reset requests. Never a password or token hash |
+| POST | `/me/delete` | session | `{password}` → 204: deletes the account and everything stored with it, and clears the session cookie. 403 `FORBIDDEN` for a wrong password, which counts as a failed sign-in for the account (20 per 15 min, then 429). 10/min/IP (with `/auth/login`) |
 | GET | `/saves/main` | session | `{revision, save, updatedAt}`, or 404 if none |
 | PUT | `/saves/main` | session | `{baseRevision, save}` → 200 `{revision}`, or 409 `SAVE_CONFLICT` with `details: {server: {revision, save, updatedAt}}`. 422 for a save with `version` above 1; 400 for an invalid one or over 64 KB |
 | PUT | `/saves/backup-:ts` | session | `{save}` → 200 `{slot}`. Stores a conflict loser (`ts` = unix ms); the newest 5 are kept |

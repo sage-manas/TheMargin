@@ -21,7 +21,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <footer className="site-footer">
         <div className="wrap">
           <span>The Margin. Every drawing, sound and letter is original.</span>
-          <span>Progress is saved in this browser.</span>
+          <span>
+            Progress is saved in this browser. <Link href="/privacy">Privacy</Link>
+          </span>
         </div>
       </footer>
     </>

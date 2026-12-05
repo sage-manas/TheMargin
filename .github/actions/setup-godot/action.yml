@@ -1,0 +1,52 @@
+# Installs the pinned Godot (to run headless) and the game's slim web export
+# template (ADR-0016) as the Web release template. The template is cached by
+# its inputs; a miss builds it from source (10-20 minutes), which happens
+# once per change to them on main and once per pull request that changes them.
+name: Set up Godot
+description: Pinned Godot plus the slim web export template, built when not cached
+
+runs:
+  using: composite
+  steps:
+    - name: Install pinned Godot
+      shell: bash
+      run: |
+        V=$(cat .godot-version)
+        curl -sSLo godot.zip "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
+        unzip -q godot.zip && mv "Godot_v${V}_linux.x86_64" /usr/local/bin/godot
+        rm godot.zip
+
+    - id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .tools/web-template
+        key: web-template-${{ hashFiles('.godot-version', 'infrastructure/godot/web_template.py', 'infrastructure/scripts/build-web-template.sh') }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: emscripten-core/setup-emsdk@v16
+      with:
+        version: 4.0.11
+    - if: steps.cache.outputs.cache-hit != 'true'
+      name: Build the slim web template
+      shell: bash
+      run: infrastructure/scripts/build-web-template.sh
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .tools/web-template
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    # Only the release template: Godot exports with either one present, and
+    # the stock bundle of every platform's templates is 1.3 GB.
+    - name: Install it as the Web release template
+      shell: bash
+      run: |
+        V=$(cat .godot-version)
+        DEST="$HOME/.local/share/godot/export_templates/${V/-/.}"
+        mkdir -p "$DEST"
+        echo "${V/-/.}" > "$DEST/version.txt"
+        cp .tools/web-template/web_nothreads_release.zip "$DEST/"

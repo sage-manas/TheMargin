@@ -20,7 +20,7 @@ See [ADR-0008](docs/architecture/decisions/README.md) for why the game came firs
 
 ## Requirements
 
-- **Godot 4.7.2-stable** with Web export templates. The version is pinned in `.godot-version`. Set `GODOT` to the binary, or place it in `.tools/godot/` (Windows console exe or macOS `Godot.app`).
+- **Godot 4.7.2-stable** with Web export templates. The version is pinned in `.godot-version`. Set `GODOT` to the binary, or place it in `.tools/godot/` (Windows console exe or macOS `Godot.app`). The stock templates work locally; CI and deploys export with a slim engine built from source ([ADR-0016](docs/architecture/decisions/README.md)), which `infrastructure/scripts/build-web-template.sh --install` builds and installs locally too.
 - Node ^22.12 or ≥ 24 (`.nvmrc`; Prisma 7 needs it) and pnpm 9.
 - PostgreSQL for the API: `pnpm db:up` starts one in Docker (`infrastructure/docker/compose.yml`), or use any Postgres 14+.
 

@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-03: a privacy page, and players can download or delete their account data. Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-05: the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -192,6 +192,10 @@ _Last updated: 2026-12-03: a privacy page, and players can download or delete th
   - **Download your data** (`GET /v1/me/export`): one JSON file with everything stored with the account, never a hash.
   - **Delete your account** (`POST /v1/me/delete`): asks for the password again; wrong ones count as failed sign-ins. Deletes every row by cascade and signs out; the browser's own save stays.
   - **Caught by the tests:** asking again first deleted the older links, which the hourly limit counted, so the limit never applied. Older links are now expired instead.
+- **Phase 8 (2026-12-05): slim engine (ADR-0016, TDD §5.1).**
+  - The game's engine is built from the pinned Godot source with only what the game uses (`infrastructure/godot/web_template.py`): 2D only, single-threaded, no advanced widgets, five modules. `index.wasm` is 22.3 MB instead of 39.5 MB, and 3.6 MB with Brotli instead of 6.9 MB.
+  - CI and deploys share `.github/actions/setup-godot`, which restores the template from cache or builds it, and no longer download the 1.3 GB stock template bundle. `godot.mjs export --slim` fails over 24 MB, so the stock engine can't ship by accident.
+  - Locally, `infrastructure/scripts/build-web-template.sh --install` builds it (Emscripten 4.0.11); the stock template still works for development.
 
 ## Test status
 
@@ -212,7 +216,7 @@ _Last updated: 2026-12-03: a privacy page, and players can download or delete th
 4. A crate can't carry another crate (a rising crate stops under one), so stacked crates don't add weight to a plate. LIGHT has no effect on panels yet. Since the rework, crates, plates and platforms appear only in sandboxes (kept for later chapters).
 5. Captions that hold words can't be rewritten by story actions (validated by `test_pages`).
 6. The sandbox page can only be opened from the command line or editor, not from the web build.
-7. The 38 MB `index.wasm` is the stock engine template (≈9 MB with Brotli). A custom slim template is a Phase 8 optimisation.
+7. A cache miss of the slim engine template (ADR-0016) adds its build to a CI run or deploy: 8 minutes on an 8-core laptop (29 CPU-minutes), so likely 10–20 minutes on a 4-core runner. It is cached by its inputs, so this happens once per change to them, or after a week without a run on `main`.
 8. CI was green on PR #2 and its merge to `main` (2026-11-06: Godot tests, web export, contracts, Chromium + Firefox on Linux). CI was also green on PR #3 (eraser). Firefox has not run against the ink changes yet; it runs on their PR. Headless Firefox on the GPU-less runner has no WebGL2, so CI runs Firefox headed under `xvfb-run` (`E2E_HEADED=1`).
 9. The workflow's actions (`checkout`, `setup-node`, `pnpm/action-setup`, `upload/download-artifact`, all v4) still target the deprecated Node 20 runtime; bumping them is a small follow-up.
 10. The eraser targets only whole sketches (no partial rubbing), and sketches are axis-aligned rects. Erasing a crate's support while Nib stands underneath leaves the crate hovering above Nib until Nib steps away (crates never crush Nib). The "underdrawing revealed by erasing" (GDD §4.3) isn't built yet.

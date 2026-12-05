@@ -253,9 +253,10 @@ After that, every `SAVE_UPDATED` is pushed on the revision it was based on. A re
 
 ### 5.1 Build
 
-- `godot --headless --path apps/game --export-release "Web" build/web/index.html` produces `index.html`, `index.js`, `index.wasm` (~35 MB uncompressed, ~9 MB Brotli), `index.pck`, `index.audio.worklet.js`, and icons.
+- `godot --headless --path apps/game --export-release "Web" build/web/index.html` produces `index.html`, `index.js`, `index.wasm` (22.3 MB uncompressed, 3.6 MB Brotli, on the slim template of ADR-0016; the stock template is 39.5 MB), `index.pck`, `index.audio.worklet.js`, and icons.
 - The template is single-threaded, so it needs **no** cross-origin isolation headers.
-- CI validates that the artifacts exist, their size budget, and a boot smoke test in headless Chromium.
+- The template is built from source with only what the game uses (ADR-0016, `infrastructure/godot/web_template.py`); CI caches it.
+- CI validates that the artifacts exist, their size budget (`index.pck` 8 MB; `index.wasm` 24 MB, so the stock engine can't ship), and plays the export in the browser tests.
 
 ### 5.2 Hosting
 

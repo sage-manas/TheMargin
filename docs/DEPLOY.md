@@ -120,7 +120,7 @@ The same steps with new names and new secrets: nothing is shared with staging, s
 
 - **Neon:** the free plan is enough for staging; production needs a paid plan for its restore window.
 - **Fly.io:** one shared-CPU 512 MB machine. Staging's stops when idle (`auto_stop_machines`), so its first request after a quiet spell takes a second or two longer; production keeps one running and starts more under load.
-- **Vercel:** Hobby allows static files up to 100 MB (the engine is 38 MB). Hobby is for non-commercial use, so production needs Pro.
+- **Vercel:** Hobby allows static files up to 100 MB (the engine is 22 MB, ADR-0016). Hobby is for non-commercial use, so production needs Pro.
 
 ## Known gaps
 

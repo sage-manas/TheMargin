@@ -56,16 +56,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.sha }}
-      - name: Install pinned Godot + web export templates
-        run: |
-          V=$(cat .godot-version)
-          curl -sSLo godot.zip "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
-          unzip -q godot.zip && mv "Godot_v${V}_linux.x86_64" /usr/local/bin/godot
-          curl -sSLo templates.tpz "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_export_templates.tpz"
-          DEST="$HOME/.local/share/godot/export_templates/${V/-/.}"
-          mkdir -p "$DEST"
-          unzip -q -j templates.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d "$DEST"
-          rm templates.tpz godot.zip
+      - uses: ./.github/actions/setup-godot
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -73,7 +64,7 @@ jobs:
           cache: pnpm
       - name: Export the game into the site
         run: |
-          GODOT=godot node infrastructure/scripts/godot.mjs export
+          GODOT=godot node infrastructure/scripts/godot.mjs export --slim
           mkdir -p apps/web/public/game
           cp -R apps/game/build/web/. apps/web/public/game/
           rm -f apps/web/public/game/*.import apps/web/public/game/index.html

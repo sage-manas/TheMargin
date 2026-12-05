@@ -5,7 +5,12 @@
 // cloud backup, and if the cloud copy wins it is loaded into the game.
 // Offline, pushes retry with backoff (2 s doubling to 5 min) and at once when
 // the browser comes back online.
-import { CloudSaveSchema, resolveConflict, SaveConflictDetailsSchema, type CloudSave, type Save } from "@the-margin/contracts";
+//
+// The browser's save belongs to the account it last synced with (SyncState),
+// or to no one: played signed out, or never synced. No one's save joins the
+// account that signs in. Another account's is never uploaded: the account's
+// own cloud save replaces it in the game, or, with none, a fresh start does.
+import { CloudSaveSchema, emptySave, resolveConflict, SaveConflictDetailsSchema, type CloudSave, type Save } from "@the-margin/contracts";
 import { ApiError, NetworkError } from "../lib/api.ts";
 
 export type SyncState = {
@@ -29,8 +34,12 @@ export type SaveSyncOptions = {
   transport: Transport;
   /** Persists SyncState across page loads (localStorage). */
   store: { read(): SyncState | null; write(s: SyncState): void };
-  /** Sends a save that won against the local one to the game (LOAD_CLOUD_SAVE). */
-  loadIntoGame(save: Save): void;
+  /**
+   * Sends a save to the game (LOAD_CLOUD_SAVE): one that won against the
+   * local save, or the replacement for another account's. Resolves once the
+   * game has it.
+   */
+  loadIntoGame(save: Save): void | Promise<void>;
   onStatus?(status: SyncStatus): void;
   now?(): number;
   setTimer?(fn: () => void, ms: number): unknown;
@@ -59,6 +68,8 @@ export class SaveSync {
   private again = false;
   private attempt = 0;
   private timer: unknown = null;
+  /** The local save is another account's; set until its replacement is in the game. */
+  private foreign: boolean;
 
   constructor(opts: SaveSyncOptions) {
     this.o = {
@@ -69,8 +80,8 @@ export class SaveSync {
       ...opts,
     };
     const stored = opts.store.read();
-    // A different account signed in on this browser: its cloud is unrelated.
-    this.state = stored?.userId === opts.userId ? stored : { userId: opts.userId, cloudRevision: null, pending: true };
+    this.foreign = stored !== null && stored.userId !== opts.userId;
+    this.state = stored?.userId === opts.userId ? stored : { userId: opts.userId, cloudRevision: null, pending: !this.foreign };
   }
 
   /** Reconciles the save this browser has (or null) with the cloud. */
@@ -81,6 +92,8 @@ export class SaveSync {
 
   /** The game wrote a save (SAVE_UPDATED). */
   saveUpdated(save: Save): void {
+    // Until the game has the replacement, its saves are still the other account's.
+    if (this.foreign) return;
     this.local = save;
     this.setState({ pending: true });
     void this.kick();
@@ -141,6 +154,10 @@ export class SaveSync {
   private async reconcile(): Promise<void> {
     const fetched = await this.o.transport.getSave();
     const server = fetched ? CloudSaveSchema.parse(fetched) : null;
+    if (this.foreign) {
+      await this.replaceForeign(server);
+      return;
+    }
     const local = this.local;
     if (!server) {
       if (local) await this.push(local, 0);
@@ -190,6 +207,15 @@ export class SaveSync {
     this.setState({ cloudRevision: server.revision });
     if (this.local === local) this.local = winner;
     await this.push(winner, round);
+  }
+
+  /** The local save is another account's: play this account's cloud save, or start afresh. */
+  private async replaceForeign(server: CloudSave | null): Promise<void> {
+    const save = server ? server.save : this.local ? emptySave(new Date(this.o.now())) : null;
+    this.local = save;
+    this.setState({ cloudRevision: server?.revision ?? null, pending: false });
+    if (save) await this.o.loadIntoGame(save);
+    this.foreign = false;
   }
 
   /** The cloud copy wins: it becomes the local save, in step with the cloud. */

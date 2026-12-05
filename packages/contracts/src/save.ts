@@ -63,6 +63,20 @@ export function parseSave(input: unknown): Save {
   return SaveSchema.parse(input);
 }
 
+/** A save at the very start, as the game's `SaveManager.empty_save()`. */
+export function emptySave(now: Date = new Date()): Save {
+  return {
+    schema: SAVE_SCHEMA_TAG,
+    version: SAVE_VERSION,
+    revision: 0,
+    updatedAt: now.toISOString(),
+    playtimeSec: 0,
+    progress: { chapter: "ch01", page: "ch01_p01", completedPages: [], completedChapters: [], abilities: [], flags: {} },
+    player: { position: null, carrying: null },
+    pages: {},
+  };
+}
+
 /** SAVE_SCHEMA §5: higher means more story progress. */
 export function progressScore(save: Save): number {
   const fired = Object.values(save.pages).reduce((n, p) => n + p.fired.length, 0);

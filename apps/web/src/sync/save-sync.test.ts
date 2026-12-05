@@ -45,7 +45,7 @@ function device(cloud: FakeCloud, stored: SyncState | null = null, userId = "u1"
     userId,
     transport: cloud,
     store: { read: () => state, write: (s) => (state = s) },
-    loadIntoGame: (s) => loaded.push(s),
+    loadIntoGame: (s) => void loaded.push(s),
     onStatus: (s) => statuses.push(s),
     now: () => 1_700_000_000_000,
     setTimer: (fn, ms) => {
@@ -232,11 +232,77 @@ test("an identical save in the cloud (keys in another order) is not a conflict",
   assert.equal(d.state()?.cloudRevision, 4);
 });
 
-test("another account on this browser starts from scratch", async () => {
+// The save on this browser belongs to the account it last synced with.
+const otherAccount: SyncState = { userId: "someone-else", cloudRevision: 7, pending: false };
+
+test("another account's save is never uploaded: an account with no cloud save starts afresh", async () => {
   const cloud = new FakeCloud();
-  const d = device(cloud, { userId: "someone-else", cloudRevision: 7, pending: false }, "u1");
-  await d.sync.start(save());
+  const d = device(cloud, otherAccount, "u1");
+  await d.sync.start(save(["ch01_p01", "ch01_p02"]));
+  assert.equal(cloud.puts, 0);
+  assert.equal(cloud.backups.length, 0);
+  assert.equal(d.loaded.length, 1, "a fresh save goes to the game");
+  assert.equal(d.loaded[0].progress.page, "ch01_p01");
+  assert.deepEqual(d.loaded[0].progress.completedPages, []);
+  assert.deepEqual(d.state(), { userId: "u1", cloudRevision: null, pending: false });
+  // The account's own play syncs from then on.
+  d.sync.saveUpdated(save(["ch01_p01"]));
+  await settle();
+  assert.deepEqual(cloud.main?.save.progress.completedPages, ["ch01_p01"]);
+});
+
+test("another account's save is never uploaded: the account's own cloud save replaces it", async () => {
+  const cloud = new FakeCloud();
+  await device(cloud).sync.start(save(["ch01_p01"]));
+  const d = device(cloud, otherAccount, "u1");
+  await d.sync.start(save(["ch01_p01", "ch01_p02", "ch01_p03"]));
+  assert.equal(cloud.puts, 1, "only the account's own first upload");
+  assert.equal(cloud.backups.length, 0, "not even as a backup");
+  assert.deepEqual(d.loaded.map((s) => s.progress.completedPages), [["ch01_p01"]]);
   assert.deepEqual(d.state(), { userId: "u1", cloudRevision: 1, pending: false });
+});
+
+test("the game's saves of another account's progress are ignored until the replacement is in", async () => {
+  const cloud = new FakeCloud();
+  let deliver = () => {};
+  let state: SyncState | null = otherAccount;
+  const sync = new SaveSync({
+    userId: "u1",
+    transport: cloud,
+    store: { read: () => state, write: (s) => (state = s) },
+    loadIntoGame: () => new Promise<void>((r) => (deliver = r)),
+  });
+  const started = sync.start(save(["ch01_p01", "ch01_p02"]));
+  sync.saveUpdated(save(["ch01_p01", "ch01_p02", "ch01_p03"])); // still the other account's game
+  await settle();
+  assert.equal(cloud.puts, 0);
+  deliver();
+  await started;
+  sync.saveUpdated(save(["ch01_p01"]));
+  await settle();
+  assert.equal(cloud.puts, 1);
+  assert.deepEqual(cloud.main?.save.progress.completedPages, ["ch01_p01"]);
+});
+
+test("offline, another account's save waits and is replaced once back online, never uploaded", async () => {
+  const cloud = new FakeCloud();
+  cloud.offline = true;
+  const d = device(cloud, otherAccount, "u1");
+  await d.sync.start(save(["ch01_p01", "ch01_p02"]));
+  d.sync.saveUpdated(save(["ch01_p01", "ch01_p02", "ch01_p03"]));
+  assert.equal(d.sync.status, "offline");
+  cloud.offline = false;
+  await d.tick();
+  assert.equal(cloud.puts, 0);
+  assert.equal(d.loaded[0].progress.page, "ch01_p01");
+});
+
+test("a save no account has synced joins the account that signs in", async () => {
+  const cloud = new FakeCloud();
+  const d = device(cloud, null, "u1");
+  await d.sync.start(save(["ch01_p01"]));
+  assert.deepEqual(cloud.main?.save.progress.completedPages, ["ch01_p01"]);
+  assert.equal(d.loaded.length, 0);
 });
 
 test("signed out (401) stops syncing; server errors retry; bad saves don't", async () => {

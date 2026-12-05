@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-02: production environment pipeline and release checklist (ADR-0015, RELEASE.md). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-03: a privacy page, and players can download or delete their account data. Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -186,6 +186,11 @@ _Last updated: 2026-12-02: production environment pipeline and release checklist
   - **Search engines:** only production is indexed (`SITE_INDEXING=on`); everything else sends `X-Robots-Tag: noindex`. `robots.txt` keeps `/account/` and `/v1/` out. The smoke test checks which one it is.
   - **Uptime** checks production too, once `PRODUCTION_URL` is set.
   - **Release checklist** (RELEASE.md), including two first-release items still open: a privacy page and a Neon restore drill.
+
+- **Phase 8 (2026-12-03): privacy page and account data (TDD §6, API_CONTRACT.md).**
+  - **`/privacy`**, linked from every page's footer and the account page: what is stored with and without an account, the two cookies, which services hold what, and how long things are kept. A draft for the operator to check (RELEASE.md); its contact line appears once `NEXT_PUBLIC_CONTACT_EMAIL` is set.
+  - **Download your data** (`GET /v1/me/export`): one JSON file with everything stored with the account, never a hash.
+  - **Delete your account** (`POST /v1/me/delete`): asks for the password again; wrong ones count as failed sign-ins. Deletes every row by cascade and signs out; the browser's own save stays.
   - **Caught by the tests:** asking again first deleted the older links, which the hourly limit counted, so the limit never applied. Older links are now expired instead.
 
 ## Test status
@@ -219,7 +224,7 @@ _Last updated: 2026-12-02: production environment pipeline and release checklist
 16. `/play` and `/settings` ship Zod (about 60 KB) to validate bridge messages and settings; the landing and chapters pages don't.
 17. A game build on a different origin from the site (the CDN) needs CORS headers on its files. Only same-origin `/game` has been tested.
 18. `GAME_ERROR` messages are logged by the launcher but not shown to the player.
-19. OpenAPI docs at `/v1/docs` are deferred. There's no password reset or email verification yet (no email provider), and no account deletion endpoint (the database cascades are ready).
+19. OpenAPI docs at `/v1/docs` are deferred. There's no email verification yet.
 20. The API's `dist/` needs the workspace's `packages/contracts` at runtime (ADR-0011), which shapes the Phase 8 container build. Expired sessions are swept daily by an in-process timer, so with several instances each one sweeps.
 21. On a shared browser, signing in to a second account can upload the first account's local save to it when the second account has no cloud save (the local save isn't tagged with an owner). Signing out doesn't clear the local save.
 22. In WebKit at ×1 page scale, a Playwright drag lands one 8 px grid step short (fine at ×2, which the e2e uses). Check whether real Safari at ×1 does the same.
@@ -236,6 +241,6 @@ See [ADRs](architecture/decisions/README.md): 0001 engine/renderer/threads, 0002
 1. ~~Playtest the reworked Chapter 1~~ Done 2026-11-14: the Phase 4 bar was met. Run Chapter 2's playtest the same way (3–5 new players, the same bar).
 2. **Playtest Chapter 2** with 3–5 new players, against the same bar (≥ 70 % unaided completion, median 20–35 min for the chapter). Watch: whether the ⇄ badge and the border grip are found unaided, whether 2.4's "move the room you're in" answer lands, and whether 2.5's "no room for the card" refusal reads.
 3. **Do the one-time staging setup** (DEPLOY.md: Neon, Fly.io, Vercel, GitHub secrets; the pipeline is already on `main`) and run the first deploy, so Chapter 2's playtest can run from a URL with accounts on.
-4. **Complete the release checklist on staging** (RELEASE.md), which is the Phase 8 exit bar. Before the first production release: a privacy page, the production setup, and a Neon restore drill.
+4. **Complete the release checklist on staging** (RELEASE.md), which is the Phase 8 exit bar. Before the first production release: review the privacy page and set its contact address, the production setup, and a Neon restore drill.
 5. Decide how multi-word captions are reached (known issue 11) before a page needs one.
 6. Listen to "Margins" in a browser and tune by ear (levels, duck depth), including the duck during the 1.8 erasure.

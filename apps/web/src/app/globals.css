@@ -316,6 +316,38 @@ kbd {
   background: var(--red);
 }
 
+/* --- privacy, account data -------------------------------------------------- */
+
+.prose {
+  max-width: 680px;
+}
+.prose h2 {
+  font-size: 1.2rem;
+  margin: 32px 0 8px;
+}
+.prose li + li {
+  margin-top: 6px;
+}
+.your-data {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1.5px dashed var(--shadow);
+}
+.your-data h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+.your-data summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.your-data details[open] summary {
+  margin-bottom: 8px;
+}
+
 /* --- settings -------------------------------------------------------------- */
 
 .settings {

@@ -47,6 +47,22 @@ export type User = z.infer<typeof UserSchema>;
 export const SessionResponseSchema = z.object({ user: UserSchema.nullable(), csrfToken: z.string() });
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;
 
+/** Deleting an account asks for its password again (API_CONTRACT.md). */
+export const DeleteAccountRequestSchema = z.object({ password: z.string().min(1).max(200) });
+
+/** GET /me/export: everything stored about the account (the privacy page's "download your data"). */
+export const AccountExportSchema = z.object({
+  exportedAt: z.string(),
+  account: z.object({ email: z.string(), displayName: z.string(), avatar: z.string().nullable(), createdAt: z.string() }),
+  sessions: z.array(z.object({ createdAt: z.string(), expiresAt: z.string(), userAgent: z.string().nullable() })),
+  saves: z.array(z.object({ slot: z.string(), saveVersion: z.number(), revision: z.number(), updatedAt: z.string(), payload: z.unknown() })),
+  settings: z.unknown().nullable(),
+  chapters: z.array(z.object({ chapterId: z.string(), status: z.string(), completedAt: z.string().nullable() })),
+  achievements: z.array(z.object({ code: z.string(), title: z.string(), unlockedAt: z.string() })),
+  passwordResets: z.array(z.object({ createdAt: z.string(), expiresAt: z.string(), usedAt: z.string().nullable() })),
+});
+export type AccountExport = z.infer<typeof AccountExportSchema>;
+
 export const ProfilePatchSchema = z
   .object({ displayName: DisplayNameSchema.optional(), avatar: z.string().regex(/^[a-z0-9_-]{1,32}$/).nullable().optional() })
   .refine((p) => Object.keys(p).length > 0, "Nothing to change");

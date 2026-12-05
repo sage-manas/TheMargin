@@ -98,6 +98,7 @@ The same steps with new names and new secrets: nothing is shared with staging, s
    vercel env add API_ORIGIN production     # https://the-margin-api.fly.dev
    vercel env add PROXY_SECRET production   # the value from step 2
    vercel env add SITE_INDEXING production  # on
+   vercel env add NEXT_PUBLIC_CONTACT_EMAIL production   # shown on /privacy for data requests
    ```
    `SITE_INDEXING=on` lets search engines index the site. Leave it off on staging: without it every response carries `X-Robots-Tag: noindex`.
 4. **Domain** (optional, recommended). Add it to the Vercel project, then use it everywhere the site's URL appears: `WEB_ORIGINS` in `apps/api/fly.production.toml` (commit it), `PRODUCTION_URL` below, and a Resend sender on the same domain.

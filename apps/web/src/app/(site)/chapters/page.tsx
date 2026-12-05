@@ -9,7 +9,7 @@ export default function ChaptersPage() {
       <h1 id="chapters-title">Chapters</h1>
       <p>Each chapter adds one new rule to the page, then mixes it with the ones before. Chapters 1 and 2 are ready to play.</p>
       <ChapterList />
-      <p className="note">Progress shown here comes from this browser. Accounts and cloud saves are on the way.</p>
+      <p className="note">Progress shown here comes from this browser. Sign in to keep it online and continue on another browser.</p>
     </section>
   );
 }

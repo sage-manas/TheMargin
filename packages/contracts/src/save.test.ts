@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSave, progressScore, resolveConflict, type Save } from "./save.ts";
+import { emptySave, parseSave, progressScore, resolveConflict, type Save } from "./save.ts";
 import { parseGameMessage } from "./bridge.ts";
 
 const base = (): Save =>
@@ -102,4 +102,11 @@ test("page state: stretched panel sizes are optional and on the page", () => {
   assert.deepEqual(s.pages.ch02_p02.sizes, { a: [304, 144] });
   assert.deepEqual(parseSave({ ...base(), pages: { ch01_p01: {} } }).pages.ch01_p01.sizes, {});
   assert.throws(() => parseSave({ ...base(), pages: { ch02_p02: { sizes: { a: [9999, 144] } } } }));
+});
+
+test("an empty save is valid and at the very start, like the game's", () => {
+  const s = parseSave(emptySave(new Date("2026-12-05T10:00:00Z")));
+  assert.equal(s.progress.page, "ch01_p01");
+  assert.equal(s.updatedAt, "2026-12-05T10:00:00.000Z");
+  assert.equal(progressScore(s), 0);
 });

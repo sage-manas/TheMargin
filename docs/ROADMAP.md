@@ -68,7 +68,8 @@
 37. Production environment ✅ pipeline (2026-12-02, ADR-0015, DEPLOY.md): its own Neon, Fly and Vercel projects; deployed by hand, and only commits that passed staging; one API machine always on; indexed by search engines, unlike staging; the release checklist (RELEASE.md). Live once the production accounts are set up.
 38. Privacy ✅ (2026-12-03, TDD §6): a privacy page, and players can download their account data or delete the account. The page is a draft for the operator to check (RELEASE.md).
 39. Slim engine ✅ (2026-12-05, ADR-0016): the game's engine is built from source with only what it uses, 3.6 MB with Brotli instead of 6.9 MB; CI caches it and the browser tests play on it.
-40. Next: work through RELEASE.md on staging (the Phase 8 exit bar), which needs staging live. A Neon restore drill before the first production release.
+40. Save ownership ✅ (2026-12-05, TDD §4.3): on a shared browser, a second account never receives the save already there; it plays its own cloud save or starts afresh.
+41. Next: work through RELEASE.md on staging (the Phase 8 exit bar), which needs staging live. A Neon restore drill before the first production release.
 
 ### Later
 26. Pages 1.3–1.8 and the chapter finale ✅. 1.3–1.5 (`ch01_p03`–`ch01_p05`; 1.2 now turns to 1.3) and 1.6–1.8 (`ch01_p06`–`ch01_p08`: fallen bubbles, `erase_panel`, `panel_entered`; the end card follows 1.8), each with a real-physics solution test. Finishing the chapter records `completedChapters` and sends `CHAPTER_COMPLETED`; the browser e2e plays the finale from a seeded save. **Reworked (2026-11-12)** after playtest feedback: hand-inked art (ADR-0013), scene captions and close-ups (GDD §4.7, §4.8), and pages 1.3–1.7 rebuilt with a different verb and goal each. Next: the Chapter 1 playtest (Phase 4 exit bar).

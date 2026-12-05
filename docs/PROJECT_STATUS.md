@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-05: the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-05: a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -111,7 +111,7 @@ _Last updated: 2026-12-05: the game ships on a slim engine, half the download (A
 
 - **Phase 6 (2026-11-07): accounts and cloud sync in the site (backlog 29; completes the Phase 5 auth UI).** Stacked on PR #11 (the API).
   - **Auth UI:** `/account` (sign in, create account, sign out) and the signed-in name in the header. Errors are in plain words, including when the accounts server is unreachable (play still works). The site reaches the API at same-origin `/v1`, proxied to `API_DEV_ORIGIN` locally, so its cookies are the site's and need no CORS. `ApiClient` is Zod-free (every page shows the header) and refreshes a stale CSRF token once.
-  - **Save sync (`SaveSync`, TDD §4.3):** on `/play` the browser's save is reconciled with the cloud, and each local save is pushed on the cloud revision it was based on. Offline, it retries from 2 s doubling to 5 min, or immediately on `online`/`visibilitychange`, and play made offline costs one push. Conflicts are resolved with `resolveConflict`: the loser goes to a cloud backup, and if the cloud wins the game gets `LOAD_CLOUD_SAVE`. Sync state survives reloads, so a save made offline before closing the tab syncs on the next visit. A different account on the same browser starts from scratch. A 401 stops syncing; invalid saves don't retry. The launcher's toolbar says where progress is: saved online, offline (will sync), or signed out.
+  - **Save sync (`SaveSync`, TDD §4.3):** on `/play` the browser's save is reconciled with the cloud, and each local save is pushed on the cloud revision it was based on. Offline, it retries from 2 s doubling to 5 min, or immediately on `online`/`visibilitychange`, and play made offline costs one push. Conflicts are resolved with `resolveConflict`: the loser goes to a cloud backup, and if the cloud wins the game gets `LOAD_CLOUD_SAVE`. Sync state survives reloads, so a save made offline before closing the tab syncs on the next visit. A different account on the same browser never receives the save already there (see the 2026-12-05 entry). A 401 stops syncing; invalid saves don't retry. The launcher's toolbar says where progress is: saved online, offline (will sync), or signed out.
   - **Found while wiring it:** `LOAD_CLOUD_SAVE` queued before the game started would have been dropped, because the bridge autoload drains its inbox before the main scene connects. The site now waits for `GAME_READY`.
   - **Outbox:** `CHAPTER_COMPLETED` and `ACHIEVEMENT_UNLOCKED` are forwarded to the API through a persisted queue. Settings changes are pushed after a debounce; cloud settings fill a browser that has none.
   - API rate limits can now be set from the environment (`RATE_LIMIT_*`), for test setups that share one IP.
@@ -196,6 +196,10 @@ _Last updated: 2026-12-05: the game ships on a slim engine, half the download (A
   - The game's engine is built from the pinned Godot source with only what the game uses (`infrastructure/godot/web_template.py`): 2D only, single-threaded, no advanced widgets, five modules. `index.wasm` is 22.3 MB instead of 39.5 MB, and 3.6 MB with Brotli instead of 6.9 MB.
   - CI and deploys share `.github/actions/setup-godot`, which restores the template from cache or builds it, and no longer download the 1.3 GB stock template bundle. `godot.mjs export --slim` fails over 24 MB, so the stock engine can't ship by accident.
   - Locally, `infrastructure/scripts/build-web-template.sh --install` builds it (Emscripten 4.0.11); the stock template still works for development.
+- **Phase 8 (2026-12-05): a browser's save stays with its account (TDD §4.3).**
+  - Signing in to a second account on a shared browser used to upload the first account's save into it when the second had none. Now the save belongs to the account it last synced with; another account's is never uploaded. The second account plays its own cloud save, or gets a fresh start. Played signed out, the save belongs to no one and joins the next account, so "play first, then sign up" still works.
+  - Chapter completions and achievements waiting in the outbox are tagged with their account too.
+  - The unit test that described the old behaviour ("another account starts from scratch" while it uploaded the save) was replaced; a browser test covers two accounts on one browser.
 
 ## Test status
 
@@ -224,13 +228,13 @@ _Last updated: 2026-12-05: the game ships on a slim engine, half the download (A
 12. Scene cards and close-ups are new verbs taught by a margin hint on their first page (1.3, 1.4). Watch in the playtest whether players find them unaided, and whether 1.5's two-card order is fair.
 13. A scene card's corner sits over the panel's top-right; page layouts keep that corner clear, but nothing validates it yet.
 14. The 1.8 erasure takes about 2 s and doesn't lock Nib; walking back into the sealed border during it is harmless. An erased panel can't be restored (no story action undoes it).
-15. The site has no accounts yet: the auth UI is the next Phase 5 step, and it needs the Phase 6 API to do anything. Progress shown on the site is this browser's only.
+15. Progress shown on the site's chapters page is this browser's only, even when signed in.
 16. `/play` and `/settings` ship Zod (about 60 KB) to validate bridge messages and settings; the landing and chapters pages don't.
 17. A game build on a different origin from the site (the CDN) needs CORS headers on its files. Only same-origin `/game` has been tested.
 18. `GAME_ERROR` messages are logged by the launcher but not shown to the player.
 19. OpenAPI docs at `/v1/docs` are deferred. There's no email verification yet.
 20. The API's `dist/` needs the workspace's `packages/contracts` at runtime (ADR-0011), which shapes the Phase 8 container build. Expired sessions are swept daily by an in-process timer, so with several instances each one sweeps.
-21. On a shared browser, signing in to a second account can upload the first account's local save to it when the second account has no cloud save (the local save isn't tagged with an owner). Signing out doesn't clear the local save.
+21. On a shared browser, progress an account made after its session expired, before a different account signs in, isn't kept: the second account's start replaces it. (Another account's save is never uploaded, TDD §4.3.) Signing out doesn't clear the local save; the next person can continue it signed out, and it then joins the account they sign in to.
 22. In WebKit at ×1 page scale, a Playwright drag lands one 8 px grid step short (fine at ×2, which the e2e uses). Check whether real Safari at ×1 does the same.
 23. Settings conflicts are last-writer-wins, and cloud settings are pulled only into a browser with no settings of its own.
 24. Staging and production aren't live until their one-time setup in DEPLOY.md is done. The production workflow has never run, and the reusable deploy workflow hasn't run against staging yet. The API image has only been built on CI (Docker wasn't running on the development machine).

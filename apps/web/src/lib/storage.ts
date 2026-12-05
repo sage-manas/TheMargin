@@ -27,3 +27,11 @@ export function writeItem(store: KeyValueStore | null, key: string, value: strin
     return false;
   }
 }
+
+export function removeItem(store: KeyValueStore | null, key: string): void {
+  try {
+    store?.removeItem(key);
+  } catch {
+    // Nothing to do.
+  }
+}

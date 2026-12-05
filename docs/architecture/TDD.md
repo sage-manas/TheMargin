@@ -247,6 +247,8 @@ Implementation (`apps/web/src/sync/`): `SaveSync` keeps `{userId, cloudRevision,
 - If the cloud is still at `cloudRevision`, it pushes only if something is pending.
 - Otherwise it resolves the two saves (SAVE_SCHEMA §5).
 
+The browser's save belongs to the account it last synced with (`userId` in the sync state), or to no one: never synced, or played signed out since (`/play` signed out drops the sync state on the first `SAVE_UPDATED`). No one's save joins the account that signs in, by the rules above. **Another account's save is never uploaded**, not even as a backup: the signed-in account's cloud save is loaded into the game, or, with none, a fresh save (`emptySave`). Until the game has it, `SAVE_UPDATED` is ignored, since those saves are still the other account's progress. The outbox of chapter completions and achievements is tagged with the account too, and each item is sent only to its own.
+
 After that, every `SAVE_UPDATED` is pushed on the revision it was based on. A retry that is waiting carries the newest save, so offline play costs one push when the connection returns. Saves are compared key-order-insensitively, because Postgres JSONB reorders keys. `LOAD_CLOUD_SAVE` is sent only after `GAME_READY`: the game drains queued messages in its bridge autoload, before its main scene listens for cloud saves. Chapter completions and achievement unlocks go through an outbox (`the-margin.outbox`) that survives reloads; their endpoints are idempotent. `SETTINGS_UPDATED` is pushed after a 1 s debounce, and cloud settings fill a browser that has none. A 401 stops syncing; play carries on locally.
 
 ## 5. Browser deployment strategy

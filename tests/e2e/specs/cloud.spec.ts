@@ -129,6 +129,28 @@ test("play saves to the account, and a second browser continues from it", async 
   await other.close();
 });
 
+test("a second account on the same browser never gets the first account's save", async ({ page, context }) => {
+  await record(page);
+  await signUp(page);
+  await play(page);
+  await newGame(page);
+  await slideP3(page, 24);
+  await expect.poll(async () => (await cloudSave(context))?.save.pages.ch01_p01?.panels.p3, { timeout: 15_000 }).toEqual([416, 40]);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.locator("[data-account=signed-out]")).toBeVisible();
+  await signUp(page);
+  await play(page);
+  // The game is given a fresh start, and nothing of the first account's goes up.
+  await expect.poll(async () => (await localSave(page))?.pages, { timeout: 15_000 }).toEqual({});
+  expect(await cloudSave(context)).toBeNull();
+  // The second account's own play syncs as usual.
+  await newGame(page);
+  await slideP3(page, 24);
+  await expect.poll(async () => (await cloudSave(context))?.save.pages.ch01_p01?.panels.p3, { timeout: 15_000 }).toEqual([416, 40]);
+});
+
 test("play offline syncs once the browser is back online", async ({ page, context }) => {
   await record(page);
   await signUp(page);

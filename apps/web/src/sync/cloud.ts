@@ -4,7 +4,7 @@
 import { LOCAL_SAVE_KEY, SaveSchema, SettingsSchema, type GameToWeb, type Save, type Settings } from "@the-margin/contracts";
 import { ApiClient, ApiError, NetworkError } from "../lib/api.ts";
 import { readSettings, writeSettings } from "../lib/settings.ts";
-import { browserStorage, readItem, writeItem } from "../lib/storage.ts";
+import { browserStorage, readItem, removeItem, writeItem } from "../lib/storage.ts";
 import type { GameBridge } from "../game/bridge.ts";
 import { SaveSync, type SyncState, type SyncStatus } from "./save-sync.ts";
 
@@ -13,7 +13,8 @@ export const OUTBOX_KEY = "the-margin.outbox";
 
 export type CloudStatus = SyncStatus | "connecting" | "local";
 
-type OutboxItem = { kind: "chapter" | "achievement"; id: string };
+/** For the account that was signed in when it happened; sent only to that account. */
+type OutboxItem = { kind: "chapter" | "achievement"; id: string; userId: string };
 
 function readJson<T>(key: string): T | null {
   try {
@@ -34,13 +35,15 @@ class Outbox {
   private items: OutboxItem[] = readJson<OutboxItem[]>(OUTBOX_KEY) ?? [];
   private busy = false;
   private readonly api: ApiClient;
+  /** The account signed in now; others' items wait for their own account. */
+  userId: string | null = null;
 
   constructor(api: ApiClient) {
     this.api = api;
   }
 
   add(item: OutboxItem): void {
-    if (!this.items.some((i) => i.kind === item.kind && i.id === item.id)) this.items.push(item);
+    if (!this.items.some((i) => i.kind === item.kind && i.id === item.id && i.userId === item.userId)) this.items.push(item);
     this.persist();
     void this.flush();
   }
@@ -49,8 +52,9 @@ class Outbox {
     if (this.busy) return;
     this.busy = true;
     try {
-      while (this.items.length) {
-        const item = this.items[0];
+      for (;;) {
+        const item = this.items.find((i) => i.userId === this.userId);
+        if (!item) return;
         try {
           if (item.kind === "chapter") await this.api.completeChapter(item.id);
           else await this.api.unlockAchievement(item.id);
@@ -60,7 +64,7 @@ class Outbox {
           if (err instanceof NetworkError || (err instanceof ApiError && (err.status >= 500 || err.status === 429 || err.status === 401))) return;
           console.warn("Dropped a progress update the API refused", item, err);
         }
-        this.items.shift();
+        this.items.splice(this.items.indexOf(item), 1);
         this.persist();
       }
     } finally {
@@ -84,6 +88,7 @@ export function connectCloud(bridge: GameBridge, gameReady: Promise<void>, onSta
   let latest: Save | null = null;
   let settingsTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  let signedOut = false;
   const outbox = new Outbox(api);
 
   const unsubscribe = bridge.subscribe((msg: GameToWeb) => {
@@ -91,12 +96,15 @@ export function connectCloud(bridge: GameBridge, gameReady: Promise<void>, onSta
       case "SAVE_UPDATED":
         latest = msg.payload.save;
         sync?.saveUpdated(msg.payload.save);
+        // Played signed out, the save is no longer the last account's: it
+        // joins whichever account signs in next (save-sync.ts).
+        if (signedOut) removeItem(browserStorage(), SYNC_KEY);
         break;
       case "CHAPTER_COMPLETED":
-        if (sync) outbox.add({ kind: "chapter", id: msg.payload.chapterId });
+        if (sync && outbox.userId) outbox.add({ kind: "chapter", id: msg.payload.chapterId, userId: outbox.userId });
         break;
       case "ACHIEVEMENT_UNLOCKED":
-        if (sync) outbox.add({ kind: "achievement", id: msg.payload.code });
+        if (sync && outbox.userId) outbox.add({ kind: "achievement", id: msg.payload.code, userId: outbox.userId });
         break;
       case "SETTINGS_UPDATED":
         if (sync) {
@@ -132,9 +140,11 @@ export function connectCloud(bridge: GameBridge, gameReady: Promise<void>, onSta
     }
     if (stopped) return;
     if (!user) {
+      signedOut = true;
       onStatus("local");
       return;
     }
+    outbox.userId = user.id;
     // Settings: the cloud fills in a browser that has none of its own.
     if (!readSettings(browserStorage())) {
       try {

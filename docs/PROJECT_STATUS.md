@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-05: a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-06: the player is told when progress isn't being saved; a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -200,6 +200,9 @@ _Last updated: 2026-12-05: a browser's save stays with its account; the game shi
   - Signing in to a second account on a shared browser used to upload the first account's save into it when the second had none. Now the save belongs to the account it last synced with; another account's is never uploaded. The second account plays its own cloud save, or gets a fresh start. Played signed out, the save belongs to no one and joins the next account, so "play first, then sign up" still works.
   - Chapter completions and achievements waiting in the outbox are tagged with their account too.
   - The unit test that described the old behaviour ("another account starts from scratch" while it uploaded the save) was replaced; a browser test covers two accounts on one browser.
+- **Phase 8 (2026-12-06): the player is told when progress isn't saved.**
+  - `GAME_ERROR` was in the bridge contract but never sent. The game now sends it, once until saving works again, when a save can't be written: storage refused it, or the browser holds a save from a newer version, which this one won't overwrite. The launcher shows the message above the game until dismissed.
+  - A browser test seeds a newer-version save and checks the notice, that it isn't repeated, and that the newer save is untouched.
 
 ## Test status
 
@@ -231,14 +234,14 @@ _Last updated: 2026-12-05: a browser's save stays with its account; the game shi
 15. Progress shown on the site's chapters page is this browser's only, even when signed in.
 16. `/play` and `/settings` ship Zod (about 60 KB) to validate bridge messages and settings; the landing and chapters pages don't.
 17. A game build on a different origin from the site (the CDN) needs CORS headers on its files. Only same-origin `/game` has been tested.
-18. `GAME_ERROR` messages are logged by the launcher but not shown to the player.
+18. The game tells the player (`GAME_ERROR`) only when progress isn't being saved. Other failures it handles (a corrupt save falling back to its backup, a rejected save) are reported to monitoring but not shown.
 19. OpenAPI docs at `/v1/docs` are deferred. There's no email verification yet.
 20. The API's `dist/` needs the workspace's `packages/contracts` at runtime (ADR-0011), which shapes the Phase 8 container build. Expired sessions are swept daily by an in-process timer, so with several instances each one sweeps.
 21. On a shared browser, progress an account made after its session expired, before a different account signs in, isn't kept: the second account's start replaces it. (Another account's save is never uploaded, TDD §4.3.) Signing out doesn't clear the local save; the next person can continue it signed out, and it then joins the account they sign in to.
 22. In WebKit at ×1 page scale, a Playwright drag lands one 8 px grid step short (fine at ×2, which the e2e uses). Check whether real Safari at ×1 does the same.
 23. Settings conflicts are last-writer-wins, and cloud settings are pulled only into a browser with no settings of its own.
 24. Staging and production aren't live until their one-time setup in DEPLOY.md is done. The production workflow has never run, and the reusable deploy workflow hasn't run against staging yet. The API image has only been built on CI (Docker wasn't running on the development machine).
-25. The API trusts two proxy hops for client IPs, so a direct caller of the Fly hostname can forge `X-Forwarded-For` and dodge rate limits (DEPLOY.md, known gaps). For the Phase 8 security review.
+25. ~~A direct caller of the Fly hostname could forge `X-Forwarded-For` to dodge rate limits.~~ Closed: deployed APIs require the proxy secret (ADR-0015), and `ProxyGuard` runs before the rate limiter, so direct callers are refused first.
 
 ## Architectural decisions
 

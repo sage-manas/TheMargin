@@ -59,6 +59,26 @@ func test_newer_version_is_never_overwritten(t) -> void:
 	SaveManager.delete_save()
 
 
+func test_player_is_told_once_when_progress_isnt_saved(t) -> void:
+	SaveManager.delete_save()
+	var f := FileAccess.open(SaveManager.PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"schema": SaveManager.SCHEMA, "version": 99}))
+	f.close()
+	SaveManager.load_save()
+	var was_sandbox := GameState.sandbox
+	GameState.sandbox = false
+	GameState.unsaved_notice = ""
+	GameState.commit_now()
+	t.eq(GameState.unsaved_notice, GameState.NEWER_SAVE_NOTICE, "told why")
+	GameState.commit_now()
+	t.eq(GameState.unsaved_notice, GameState.NEWER_SAVE_NOTICE, "still the same notice, not repeated")
+	SaveManager.delete_save()   # leaves read-only mode
+	GameState.commit_now()
+	t.eq(GameState.unsaved_notice, "", "cleared once saving works")
+	GameState.sandbox = was_sandbox
+	SaveManager.delete_save()
+
+
 func test_corrupt_save_falls_back_to_backup(t) -> void:
 	SaveManager.delete_save()
 	var good := SaveManager.empty_save()

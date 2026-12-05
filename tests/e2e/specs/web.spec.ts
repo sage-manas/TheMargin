@@ -128,3 +128,26 @@ test("/play explains a missing game build", async ({ page }) => {
   await expect(page.locator(".launcher-overlay[role=alert]")).toContainText("could not be found (HTTP 404)");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
+
+test("/play tells the player when progress isn't being saved", async ({ page }) => {
+  // A save from a newer version of the game: this one plays without saving over it.
+  await seed(page, { [LOCAL_SAVE_KEY]: { ...save({}), version: 99 } });
+  await record(page);
+  await page.goto("/play");
+  await waitFor(page, (m) => m.type === "GAME_READY");
+  await expect(page.locator(".launcher-notice")).toHaveCount(0);
+  await page.locator("#game-canvas").click({ position: { x: 20, y: 20 } });
+  await page.keyboard.press("Enter");
+  await waitFor(page, (m) => m.type === "GAME_STARTED", 15_000);
+  // (Next.js adds a route announcer with role "alert" too.)
+  const notice = page.locator(".launcher-notice[role=alert]");
+  await expect(notice).toContainText("newer version of The Margin");
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toHaveCount(0);
+  // Told once: more play doesn't bring it back.
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".launcher-notice")).toHaveCount(0);
+  // The newer save is untouched.
+  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null")?.version, LOCAL_SAVE_KEY)).toBe(99);
+});

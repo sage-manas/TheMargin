@@ -3,10 +3,10 @@
 # source with infrastructure/godot/web_template.py, into
 # .tools/web-template/web_nothreads_release.zip.
 #
-# Needs Emscripten $EM_VERSION (emcc on PATH) and Python 3. CI runs this from
-# .github/actions/setup-godot; locally, about 10 minutes on 8 cores:
-#   git clone https://github.com/emscripten-core/emsdk && emsdk/emsdk install 4.0.11 && emsdk/emsdk activate 4.0.11
-#   source emsdk/emsdk_env.sh && infrastructure/scripts/build-web-template.sh --install
+# Needs git and Python 3. Uses emcc from PATH when it is Emscripten
+# $EM_VERSION (CI, via .github/actions/setup-godot), else installs that
+# version into .tools/emsdk. Locally, about 10 minutes on 8 cores:
+#   infrastructure/scripts/build-web-template.sh --install
 # --install also copies it over the Web release template of the local Godot,
 # so `pnpm game:export` uses it.
 set -euo pipefail
@@ -17,9 +17,19 @@ pinned=$(cat "$repo/.godot-version")
 src="$repo/.tools/godot-src"
 out="$repo/.tools/web-template"
 
-have=$(emcc --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
-if [ "$have" != "$EM_VERSION" ]; then
-  echo "Emscripten $EM_VERSION required (emcc on PATH), found '${have:-none}'." >&2
+emcc_version() { emcc --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true; }
+# Without the right emcc on PATH (CI puts it there), use .tools/emsdk,
+# installing it the first time (about 1 GB).
+if [ "$(emcc_version)" != "$EM_VERSION" ]; then
+  emsdk="$repo/.tools/emsdk"
+  [ -d "$emsdk" ] || git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git "$emsdk"
+  "$emsdk/emsdk" install "$EM_VERSION" >/dev/null
+  "$emsdk/emsdk" activate "$EM_VERSION" >/dev/null
+  # shellcheck disable=SC1091
+  source "$emsdk/emsdk_env.sh" >/dev/null 2>&1
+fi
+if [ "$(emcc_version)" != "$EM_VERSION" ]; then
+  echo "Emscripten $EM_VERSION required, found '$(emcc_version)'." >&2
   exit 1
 fi
 

@@ -59,6 +59,8 @@ export function Launcher() {
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [cloud, setCloud] = useState<CloudStatus>("connecting");
+  // What the game needs the player to know, such as progress not being saved.
+  const [notice, setNotice] = useState<string | null>(null);
 
   // The canvas is sized in device pixels to fill the stage; Godot (resize
   // policy 0) follows whatever size the canvas has.
@@ -103,6 +105,7 @@ export function Launcher() {
       if (msg.type === "GAME_READY") ready();
       if (msg.type === "GAME_READY") setPhase({ name: "ready" });
       if (msg.type === "SETTINGS_UPDATED") writeSettings(browserStorage(), msg.payload.settings);
+      if (msg.type === "GAME_ERROR") setNotice(msg.payload.message);
       // Lets other parts of the site (and tests) follow the game.
       window.dispatchEvent(new CustomEvent("themargin:message", { detail: msg }));
     });
@@ -202,6 +205,20 @@ export function Launcher() {
           )}
         </div>
       </header>
+      {notice && (
+        <div className="launcher-notice" role="alert">
+          <p>{notice}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              refocus();
+            }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="launcher-stage" ref={stage}>
         <canvas ref={canvas} id="game-canvas" tabIndex={0} aria-label="The Margin game" onContextMenu={(e) => e.preventDefault()}>
           The Margin needs a browser with WebGL 2 and WebAssembly.

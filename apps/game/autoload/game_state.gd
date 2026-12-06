@@ -14,6 +14,12 @@ var playing := false
 var sandbox := false
 var _dirty := false
 var _playtime := 0.0
+## Why progress isn't being saved, as told to the player (GAME_ERROR); "" while
+## saves work. Told once until saving works again.
+var unsaved_notice := ""
+
+const NEWER_SAVE_NOTICE := "This browser has progress from a newer version of The Margin, so this page won't save over it. Reload to get the newest version."
+const SAVE_FAILED_NOTICE := "Your progress couldn't be saved in this browser, so it will be lost when you close the page. Check that this site is allowed to store data."
 
 
 func _ready() -> void:
@@ -101,4 +107,8 @@ func _commit() -> void:
 				if not found.has(a):
 					found.append(a)
 	if SaveManager.write(save):
+		unsaved_notice = ""
 		WebBridge.send("SAVE_UPDATED", {"save": save})
+	elif unsaved_notice == "":
+		unsaved_notice = NEWER_SAVE_NOTICE if SaveManager.read_only else SAVE_FAILED_NOTICE
+		WebBridge.send("GAME_ERROR", {"message": unsaved_notice})

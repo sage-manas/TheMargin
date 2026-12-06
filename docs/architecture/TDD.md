@@ -205,7 +205,7 @@ A small in-house headless runner (`godot --headless --path apps/game -s res://te
 
 Every message is `{ v: 1, type, payload }`, serialised as JSON.
 
-**Game → web:** `GAME_READY`, `GAME_STARTED`, `GAME_PAUSED`, `GAME_RESUMED`, `SAVE_UPDATED {save}`, `SETTINGS_UPDATED {settings}` (once the bridge is up, then on every change), `CHAPTER_COMPLETED {chapterId}`, `PAGE_COMPLETED {pageId}`, `ACHIEVEMENT_UNLOCKED {code}`, `GAME_EXITED`, `GAME_ERROR {message}`.
+**Game → web:** `GAME_READY`, `GAME_STARTED`, `GAME_PAUSED`, `GAME_RESUMED`, `SAVE_UPDATED {save}`, `SETTINGS_UPDATED {settings}` (once the bridge is up, then on every change), `CHAPTER_COMPLETED {chapterId}`, `PAGE_COMPLETED {pageId}`, `ACHIEVEMENT_UNLOCKED {code}`, `GAME_EXITED`, `GAME_ERROR {message}` (for the player, shown by the launcher; sent once when progress can't be saved, until saving works again).
 
 **Web → game:** `LOAD_CLOUD_SAVE {save}`, `SET_SETTINGS {settings}` (any subset of the settings, plus a transient `muted` the game never saves), `PAUSE`, `RESUME`, `REQUEST_SAVE`.
 

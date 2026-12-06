@@ -17,7 +17,8 @@ body:has(.launcher) {
 .launcher {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  /* The bar, a notice from the game when there is one, the stage. */
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 .launcher-bar {
@@ -73,7 +74,35 @@ body:has(.launcher) {
   outline-color: var(--caption);
 }
 
+.launcher-notice {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px var(--gutter);
+  background: var(--caption);
+  color: var(--ink);
+  border-bottom: var(--border);
+}
+.launcher-notice p {
+  margin: 0;
+}
+.launcher-notice button {
+  flex: none;
+  font: 600 0.8rem var(--lettering);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  padding: 5px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
 .launcher-stage {
+  grid-row: 3;
   position: relative;
   background: var(--page);
   overflow: hidden;
@@ -124,4 +153,7 @@ body:has(.launcher) {
   .launcher-progress > span {
     transition: none;
   }
+}
+.launcher-notice :focus-visible {
+  outline-color: var(--ink);
 }

@@ -10,7 +10,7 @@
 // or to no one: played signed out, or never synced. No one's save joins the
 // account that signs in. Another account's is never uploaded: the account's
 // own cloud save replaces it in the game, or, with none, a fresh start does.
-import { CloudSaveSchema, emptySave, resolveConflict, SaveConflictDetailsSchema, type CloudSave, type Save } from "@the-margin/contracts";
+import { CloudSaveSchema, emptySave, resolveConflict, sameSave, SaveConflictDetailsSchema, type CloudSave, type Save } from "@the-margin/contracts";
 import { ApiError, NetworkError } from "../lib/api.ts";
 
 export type SyncState = {
@@ -50,12 +50,7 @@ export const RETRY_MIN_MS = 2_000;
 export const RETRY_MAX_MS = 300_000;
 const MAX_CONFLICT_ROUNDS = 3;
 
-/** Key order differs between the game's JSON and Postgres JSONB, so compare canonically. */
-export function sameSave(a: unknown, b: unknown): boolean {
-  const canon = (v: unknown): unknown =>
-    Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])])) : v;
-  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
-}
+export { sameSave };
 
 export class SaveSync {
   status: SyncStatus = "syncing";

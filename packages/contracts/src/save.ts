@@ -7,6 +7,7 @@ export const SAVE_SCHEMA_TAG = "the-margin.save";
 export const SAVE_VERSION = 1;
 export const MAX_SAVE_BYTES = 65536;
 export { LOCAL_SAVE_KEY } from "./keys.ts";
+export { progressScore, resolveConflict, sameSave } from "./conflict.ts";
 
 const pageId = z.string().regex(/^ch\d\d_p\d\d$/);
 const wordId = z.string().regex(/^[A-Z]{1,12}$/);
@@ -74,29 +75,5 @@ export function emptySave(now: Date = new Date()): Save {
     progress: { chapter: "ch01", page: "ch01_p01", completedPages: [], completedChapters: [], abilities: [], flags: {} },
     player: { position: null, carrying: null },
     pages: {},
-  };
-}
-
-/** SAVE_SCHEMA §5: higher means more story progress. */
-export function progressScore(save: Save): number {
-  const fired = Object.values(save.pages).reduce((n, p) => n + p.fired.length, 0);
-  return save.progress.completedChapters.length * 1000 + save.progress.completedPages.length * 10 + fired;
-}
-
-/**
- * Deterministic conflict resolution (SAVE_SCHEMA §5). Returns the winner and
- * the loser; callers must keep the loser as a backup, never discard it.
- */
-export function resolveConflict(local: Save, remote: Save): { winner: Save; loser: Save; winnerSource: "local" | "remote" } {
-  const byScore = progressScore(local) - progressScore(remote);
-  const byTime = Date.parse(local.updatedAt) - Date.parse(remote.updatedAt);
-  const byRevision = local.revision - remote.revision;
-  const localWins = byScore !== 0 ? byScore > 0 : byTime !== 0 ? byTime > 0 : byRevision >= 0;
-  const winner = localWins ? local : remote;
-  const loser = localWins ? remote : local;
-  return {
-    winner: { ...winner, revision: Math.max(local.revision, remote.revision) + 1 },
-    loser,
-    winnerSource: localWins ? "local" : "remote",
   };
 }

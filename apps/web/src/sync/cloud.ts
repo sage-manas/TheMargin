@@ -8,8 +8,9 @@ import { browserStorage, readItem, removeItem, writeItem } from "../lib/storage.
 import type { GameBridge } from "../game/bridge.ts";
 import { SaveSync, type SyncState, type SyncStatus } from "./save-sync.ts";
 
-export const SYNC_KEY = "the-margin.sync";
-export const OUTBOX_KEY = "the-margin.outbox";
+import { OUTBOX_KEY, SYNC_KEY } from "./keys.ts";
+
+export { OUTBOX_KEY, SYNC_KEY };
 
 export type CloudStatus = SyncStatus | "connecting" | "local";
 

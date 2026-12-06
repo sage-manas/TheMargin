@@ -18,12 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: infrastructure/scripts
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          # No pnpm here; v5+ would try to cache its store.
+          package-manager-cache: false
       # The API's machine stops when idle; the first request wakes it.
       - run: node infrastructure/scripts/smoke.mjs "$URL" --noindex || (sleep 20 && node infrastructure/scripts/smoke.mjs "$URL" --noindex)
         env:
@@ -34,12 +36,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: infrastructure/scripts
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          # No pnpm here; v5+ would try to cache its store.
+          package-manager-cache: false
       # Production keeps a machine running, so one retry is for a blip only.
       - run: node infrastructure/scripts/smoke.mjs "$URL" --indexed || (sleep 20 && node infrastructure/scripts/smoke.mjs "$URL" --indexed)
         env:

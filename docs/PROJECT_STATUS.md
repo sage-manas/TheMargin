@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-06: the player is told when progress isn't being saved; a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-06: CI's actions run on Node 24; the player is told when progress isn't being saved; a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -225,7 +225,7 @@ _Last updated: 2026-12-06: the player is told when progress isn't being saved; a
 6. The sandbox page can only be opened from the command line or editor, not from the web build.
 7. A cache miss of the slim engine template (ADR-0016) adds its build to a CI run or deploy: 8 minutes on an 8-core laptop (29 CPU-minutes), so likely 10–20 minutes on a 4-core runner. It is cached by its inputs, so this happens once per change to them, or after a week without a run on `main`.
 8. CI was green on PR #2 and its merge to `main` (2026-11-06: Godot tests, web export, contracts, Chromium + Firefox on Linux). CI was also green on PR #3 (eraser). Firefox has not run against the ink changes yet; it runs on their PR. Headless Firefox on the GPU-less runner has no WebGL2, so CI runs Firefox headed under `xvfb-run` (`E2E_HEADED=1`).
-9. The workflow's actions (`checkout`, `setup-node`, `pnpm/action-setup`, `upload/download-artifact`, all v4) still target the deprecated Node 20 runtime; bumping them is a small follow-up.
+9. ~~The workflow's actions (`checkout`, `setup-node`, `pnpm/action-setup`, `upload/download-artifact`, all v4) still target the deprecated Node 20 runtime.~~ Closed: every action now runs on Node 24 (checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7, download-artifact v8, cache v6, setup-python v7; setup-emsdk v16 and flyctl's `master` already did).
 10. The eraser targets only whole sketches (no partial rubbing), and sketches are axis-aligned rects. Erasing a crate's support while Nib stands underneath leaves the crate hovering above Nib until Nib steps away (crates never crush Nib). The "underdrawing revealed by erasing" (GDD §4.3) isn't built yet.
 11. **Only the first bold word in a narrator caption can be reached.** Every word in a caption shares the caption's `reach_at` point, and the nearest-slot pick keeps the first on a tie, so in `sb_mechanics` ("CRATES GO *UP*. UNTIL THEY *STOP*.") STOP can never be targeted. Story pages so far have one word per caption; `sb_platforms` uses two captions. A fix needs a design call (per-word reach points, or cycling targets).
 12. Scene cards and close-ups are new verbs taught by a margin hint on their first page (1.3, 1.4). Watch in the playtest whether players find them unaided, and whether 1.5's two-card order is fair.

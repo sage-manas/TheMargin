@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-06: CI's actions run on Node 24; the player is told when progress isn't being saved; a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
+_Last updated: 2026-12-07: signed in, the chapters page shows the account's progress; CI's actions run on Node 24; the player is told when progress isn't being saved; a browser's save stays with its account; the game ships on a slim engine, half the download (ADR-0016). Phase 8 so far: security review (TDD §6), monitoring (TDD §6b), password reset, production pipeline (ADR-0015, RELEASE.md), privacy, slim engine. Chapter 2 "The Border" is merged; its playtest is next, using [the walkthrough](playtest/CHAPTER_02_WALKTHROUGH.md)._
 
 ## Current phase
 
@@ -93,7 +93,7 @@ _Last updated: 2026-12-06: CI's actions run on Node 24; the player is told when 
   - 1 new headless test (a chapter is recorded once and the save still validates).
 
 - **Phase 5 (2026-11-07): the site (`apps/web`, backlog 27; ADR-0010).** PR #9 (finale e2e) merged.
-  - **Next.js 16** (App Router, static pages, one stylesheet in the game's palette with AA-contrast text colours, no web fonts or images; the hero art is inline SVG). Pages: `/` (pitch, how it plays, controls; the play button becomes "Continue · page 1.x" when this browser has a save), `/chapters` (the catalogue with this browser's progress), `/settings`, `/play`, and a 404.
+  - **Next.js 16** (App Router, static pages, one stylesheet in the game's palette with AA-contrast text colours, no web fonts or images; the hero art is inline SVG). Pages: `/` (pitch, how it plays, controls; the play button becomes "Continue · page 1.x" when there is a save to continue), `/chapters` (the catalogue with the player's progress: this browser's, or signed in, the account's), `/settings`, `/play`, and a 404.
   - **The `/play` launcher drives Godot's `Engine` API** (TDD §5.3): bridge first, then `build.json`, the engine script, a missing-features check, and the engine on the launcher's own canvas (resize policy 0, sized in device pixels below a toolbar). Loading bar, error and unsupported-browser states, mute, fullscreen, and back to the site. It asks for persistent storage (R5). Every link to `/play` is a full page load because an engine starts once per document.
   - **Builds are loaded by URL** (`NEXT_PUBLIC_GAME_BUILD_URL`, default `/game`, proxied to `pnpm game:serve` locally). The export script now writes `build.json` (executable, game and Godot versions, file sizes) and checks for both audio worklets.
   - **Settings are shared with the game.** New contract message `SETTINGS_UPDATED {settings}`: the game sends it once the bridge is up and on every change, so the site's mirror follows the pause menu. `SET_SETTINGS` is now validated (`SettingsPatchSchema`: any subset plus `muted`). `muted` is new in the game: transient, never saved, so the launcher's mute can't leave the game silent next time.
@@ -203,6 +203,10 @@ _Last updated: 2026-12-06: CI's actions run on Node 24; the player is told when 
 - **Phase 8 (2026-12-06): the player is told when progress isn't saved.**
   - `GAME_ERROR` was in the bridge contract but never sent. The game now sends it, once until saving works again, when a save can't be written: storage refused it, or the browser holds a save from a newer version, which this one won't overwrite. The launcher shows the message above the game until dismissed.
   - A browser test seeds a newer-version save and checks the notice, that it isn't repeated, and that the newer save is untouched.
+- **Phase 8 (2026-12-07): the chapters page shows the account's progress.**
+  - Signed in, the chapters page and the landing page's Continue button show the progress `/play` will continue, not just this browser's: the account's cloud save, or this browser's when it would win. They make the save sync's choice (TDD §4.3) without writing anything, and fall back to this browser's save when the API can't be reached.
+  - The conflict rule moved to a Zod-free module (`@the-margin/contracts/conflict`), so those pages still don't ship Zod (checked in the production build).
+  - Unit tests cover each case of the choice; a browser test puts a save in an account through the API and checks the chapters page and the landing page, signed in and out.
 
 ## Test status
 
@@ -231,7 +235,7 @@ _Last updated: 2026-12-06: CI's actions run on Node 24; the player is told when 
 12. Scene cards and close-ups are new verbs taught by a margin hint on their first page (1.3, 1.4). Watch in the playtest whether players find them unaided, and whether 1.5's two-card order is fair.
 13. A scene card's corner sits over the panel's top-right; page layouts keep that corner clear, but nothing validates it yet.
 14. The 1.8 erasure takes about 2 s and doesn't lock Nib; walking back into the sealed border during it is harmless. An erased panel can't be restored (no story action undoes it).
-15. Progress shown on the site's chapters page is this browser's only, even when signed in.
+15. ~~Progress shown on the site's chapters page is this browser's only, even when signed in.~~ Closed: signed in, it is the account's, as `/play` will continue it (TDD §4.3).
 16. `/play` and `/settings` ship Zod (about 60 KB) to validate bridge messages and settings; the landing and chapters pages don't.
 17. A game build on a different origin from the site (the CDN) needs CORS headers on its files. Only same-origin `/game` has been tested.
 18. The game tells the player (`GAME_ERROR`) only when progress isn't being saved. Other failures it handles (a corrupt save falling back to its backup, a rejected save) are reported to monitoring but not shown.

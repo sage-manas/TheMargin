@@ -202,6 +202,47 @@ test("a conflict with more progress elsewhere loads the cloud save into the game
   await waitFor(page, (m) => m.type === "SAVE_UPDATED" && m.payload.save.progress.page === "ch01_p03", 15_000);
 });
 
+test("signed in, the chapters page shows the account's progress, not just this browser's", async ({ page, context }) => {
+  await signUp(page);
+  await page.goto("/chapters");
+  await expect(page.locator("[data-progress-source]")).toHaveAttribute("data-progress-source", "account");
+  await expect(page.locator("[data-chapter=ch01]")).toHaveAttribute("data-status", "not-started");
+
+  // Another browser got to page 1.5 (straight through the API); this one has never played.
+  const save: Save = {
+    schema: "the-margin.save",
+    version: 1,
+    revision: 1,
+    updatedAt: new Date().toISOString(),
+    playtimeSec: 600,
+    progress: { chapter: "ch01", page: "ch01_p05", completedPages: ["ch01_p01", "ch01_p02", "ch01_p03", "ch01_p04"], completedChapters: [], abilities: [], flags: {} },
+    player: { position: null, carrying: null },
+    pages: {},
+  };
+  const { csrfToken } = await (await context.request.get("http://localhost:3000/v1/auth/session")).json();
+  const put = await context.request.put("http://localhost:3000/v1/saves/main", {
+    headers: { "x-csrf-token": csrfToken, origin: "http://localhost:3000" },
+    data: { baseRevision: null, save },
+  });
+  expect(put.status()).toBe(200);
+
+  await page.goto("/chapters");
+  const ch1 = page.locator("[data-chapter=ch01]");
+  await expect(ch1).toHaveAttribute("data-status", "in-progress");
+  await expect(ch1.locator(".chapter-status")).toHaveText("4 of 8 pages. On page 1.5.");
+  await expect(page.locator(".note")).toContainText("your account's");
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Continue · page 1.5" }).first()).toBeVisible();
+
+  // Signed out, it's this browser's again: nothing played here.
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.locator("[data-account=signed-out]")).toBeVisible();
+  await page.goto("/chapters");
+  await expect(page.locator("[data-progress-source]")).toHaveAttribute("data-progress-source", "browser");
+  await expect(page.locator("[data-chapter=ch01]")).toHaveAttribute("data-status", "not-started");
+});
+
 // R10: the API answers only through the site's proxy, and the site sends a CSP.
 test("the API refuses direct callers; the site's /v1 proxy gets through", async ({ request }) => {
   const direct = await request.get("http://localhost:4000/v1/auth/session");

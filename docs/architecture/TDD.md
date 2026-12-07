@@ -251,6 +251,8 @@ The browser's save belongs to the account it last synced with (`userId` in the s
 
 After that, every `SAVE_UPDATED` is pushed on the revision it was based on. A retry that is waiting carries the newest save, so offline play costs one push when the connection returns. Saves are compared key-order-insensitively, because Postgres JSONB reorders keys. `LOAD_CLOUD_SAVE` is sent only after `GAME_READY`: the game drains queued messages in its bridge autoload, before its main scene listens for cloud saves. Chapter completions and achievement unlocks go through an outbox (`the-margin.outbox`) that survives reloads; their endpoints are idempotent. `SETTINGS_UPDATED` is pushed after a 1 s debounce, and cloud settings fill a browser that has none. A 401 stops syncing; play carries on locally.
 
+The site's other pages show progress without syncing (`apps/web/src/lib/progress.ts`). Signed out, or without the API, it is the browser's save. Signed in, the landing page's Continue button and the chapters page fetch `GET /saves/main` and make reconcile's choice without writing anything: another account's save gives way to the cloud save (or a fresh start), a browser in step with the cloud shows its own, and otherwise the winner of SAVE_SCHEMA §5 (`@the-margin/contracts/conflict`, free of Zod so those pages don't ship it).
+
 ## 5. Browser deployment strategy
 
 ### 5.1 Build

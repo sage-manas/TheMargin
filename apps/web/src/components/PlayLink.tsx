@@ -1,19 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
-import { continueLabel, readLocalProgress } from "@/lib/progress.ts";
-import { browserStorage } from "@/lib/storage.ts";
+import { continueLabel } from "@/lib/progress.ts";
+import { useProgress } from "./useProgress.ts";
 
-// The label depends on this browser's save, so it starts generic on the
-// server and updates after hydration. A plain <a>: /play needs a fresh page.
+// The label depends on the player's save, so it starts generic on the server
+// and updates after hydration (and again once a signed-in account's save is
+// known). A plain <a>: /play needs a fresh page.
 export function PlayLink() {
-  const [label, setLabel] = useState("Start reading");
-  useEffect(() => {
-    const text = continueLabel(readLocalProgress(browserStorage()));
-    if (text) setLabel(text);
-  }, []);
+  const { progress } = useProgress();
   return (
     <a className="button" href="/play">
-      {label}
+      {continueLabel(progress) ?? "Start reading"}
     </a>
   );
 }
